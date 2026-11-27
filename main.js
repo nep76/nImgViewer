@@ -54,8 +54,7 @@ async function add_image_wrapper_async( dir_handle, id )
 		mThumbState.abortCtrl = new AbortController();
 	};
 
-	let aborted;
-	while( ! ( aborted = mAddImageState.abortCtrl.signal.aborted ) ){
+	while( ! mAddImageState.abortCtrl.signal.aborted ){
 		if( ! mAddImageState.queue.length ) break;
 
 		const dir = mAddImageState.queue.shift();
@@ -69,6 +68,8 @@ async function add_image_wrapper_async( dir_handle, id )
 			}
 		} );
 	}
+	
+	const aborted = mAddImageState.abortCtrl.signal.aborted
 	mAddImageState.abortCtrl = null;
 
 	if( ( ! aborted ) && mAddImageState.queue.length ) add_image_wrapper_async( null );
@@ -323,7 +324,9 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	observer.observe( mImageTile.getRootElement() );
 
-	for( const key of Object.keys( mDirs ) ){
+	for( const key of Object.keys( mDirs ).sort( ( a, b ) =>
+		mDirs[b].dirHandle.name.localeCompare( mDirs[a].dirHandle.name, undefined, { numeric: true } )
+	) ){
 		const perm = await mDirs[key].dirHandle.queryPermission( { mode: "read" } );
 		if( perm === "granted" ){
 			await add_image_wrapper_async( mDirs[key].dirHandle, key );
