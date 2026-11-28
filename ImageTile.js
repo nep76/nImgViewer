@@ -172,7 +172,9 @@ export default class ImageTile extends EventTarget
 		}
 	}
 
-	async #findImageFilesAsync( array, dir_handle, gid ){
+	async #findImageFilesAsync( array, dir_handle, gid, path_prefix = "" ){
+		const cur_path = path_prefix ? `${path_prefix}/${dir_handle.name}` : dir_handle.name;
+
 		for( const known_dir of this.knownDirList ){
 			if( await known_dir.isSameEntry( dir_handle ) ){
 				this.rootElement.dispatchEvent( new CustomEvent( "it_knowndir", {
@@ -189,7 +191,7 @@ export default class ImageTile extends EventTarget
 
 		for await ( const [name, handle] of dir_handle.entries() ){
     		if( handle.kind === "directory" ){
-    		  	await this.#findImageFilesAsync( array, handle, gid );
+    		  	await this.#findImageFilesAsync( array, handle, gid, cur_path );
     		  	continue;
     		} else if( handle.kind !== "file" ){
     		  	continue;
@@ -197,10 +199,11 @@ export default class ImageTile extends EventTarget
 
     		if( ImageTile.#regex.test( name ) ){
 				array.push( {
-					dirHandle : dir_handle,
-					fileHandle: handle,
-					gruopId   : gid,
-					ready     : false
+					relativePath: `${cur_path}/${handle.name}`,
+					dirHandle   : dir_handle,
+					fileHandle  : handle,
+					gruopId     : gid,
+					ready       : false
 				} );
 			}
 		}
@@ -398,7 +401,7 @@ export default class ImageTile extends EventTarget
 				await this.#findImageFilesAsync( new_images, dir_handle, gid );
 
 				new_images.sort( ( a, b ) => {
-					return a.fileHandle.name.localeCompare( b.fileHandle.name, undefined, {
+					return a.relativePath.localeCompare( b.relativePath, undefined, {
 						numeric: true,
 						sensitivity: "base"
 					} );
