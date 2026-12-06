@@ -16,6 +16,7 @@
 	<header>
 		<h1 id="app-name">nImgViewer</h1>
 		<button type="button" id="add" title="フォルダを追加">フォルダを追加</button>
+		<button type="button" id="settings" title="表示順の設定">表示順の設定</button>
 		<button type="button" id="reset" commandfor="delete-modal" command="show-modal" title="追加されたフォルダを全てクリア">フォルダをクリア</button>
 		<span id="status">0 枚</span>
 	</header>
@@ -52,6 +53,22 @@
 	<dialog id="delete-modal" class="alert">
 		<p>ギャラリーと設定をすべて初期化します。<br>この操作は取り消せません。</p>
 		<button type="button" id="delete-ok">OK</button> <button type="button" commandfor="delete-modal" command="close" autofocus>キャンセル</button>
+	</dialog>
+
+	<dialog id="sort-modal">
+		<h2>フォルダ表示順</h2>
+		<p class="sort-desc">ドラッグまたは上下ボタンで表示順を並び替えられます。</p>
+		<div class="sort-toolbar">
+			<button type="button" id="sort-name-asc">名前順 (昇順)</button>
+			<button type="button" id="sort-name-desc">名前順 (降順)</button>
+			<button type="button" id="sort-reverse">逆順</button>
+		</div>
+		<ul id="sort-list"></ul>
+		<p id="sort-empty" hidden>追加されたフォルダがありません。</p>
+		<div class="sort-actions">
+			<button type="button" id="sort-ok">適用</button>
+			<button type="button" id="sort-cancel" autofocus>キャンセル</button>
+		</div>
 	</dialog>
 
 	<footer>

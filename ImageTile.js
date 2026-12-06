@@ -25,9 +25,6 @@ export default class ImageTile extends EventTarget
 
         this.rootElement = document.createElement( "div" );
         this.rootElement.id = id;
-		//window.addEventListener( "scrollend", () => {
-		//	console.log( this.linesOffset );
-		//} );
 
 		this.#updateGalleryWidth();
     }
@@ -36,6 +33,7 @@ export default class ImageTile extends EventTarget
     {
 		this.knownDirList   = [];
 
+		this.groupInfo      = {};
 		this.images         = [];
 		this.thumbCache     = {};
 
@@ -100,7 +98,6 @@ export default class ImageTile extends EventTarget
     		ctx.imgsRatio.length = 0;
     		ctx.totalLineWidth = 0;
     		ctx.lineStart = ctx.lineEnd;
-			//this.linesOffset.push( ctx.lineStart );
     	}
 
     	ctx.totalLineWidth += cur_width;
@@ -131,7 +128,7 @@ export default class ImageTile extends EventTarget
 
 			this.#tiling( this.images[i], ctx );
 
-			if( i % 100 === 99 ) await ImageTile.#sleep( 0 );
+			if( ( i + 1 ) % 100 === 0 ) await new Promise( requestAnimationFrame );
 		}
 
 		this.#tiling_finish( ctx );
@@ -172,26 +169,31 @@ export default class ImageTile extends EventTarget
 		}
 	}
 
-	async #findImageFilesAsync( array, dir_handle, gid, path_prefix = "" ){
+	async #findImageFilesAsync( array, dir_handle, gid, signal, path_prefix = "" ){
 		const cur_path = path_prefix ? `${path_prefix}/${dir_handle.name}` : dir_handle.name;
 
 		for( const known_dir of this.knownDirList ){
-			if( await known_dir.isSameEntry( dir_handle ) ){
+			if( signal?.aborted ){
+				return 0
+			} else if( await known_dir.isSameEntry( dir_handle ) ){
 				this.rootElement.dispatchEvent( new CustomEvent( "it_knowndir", {
 					detail: {
 						dir: dir_handle,
 						id: gid
 					}
 				} ) );
-				return;
+				return 0;
 			}
 		}
 
 		this.knownDirList.push( dir_handle );
 
+		let cnt = 0;
 		for await ( const [name, handle] of dir_handle.entries() ){
-    		if( handle.kind === "directory" ){
-    		  	await this.#findImageFilesAsync( array, handle, gid, cur_path );
+			if( signal?.aborted ){
+				return 0;
+    		} else if( handle.kind === "directory" ){
+    		  	cnt += await this.#findImageFilesAsync( array, handle, gid, signal, cur_path );
     		  	continue;
     		} else if( handle.kind !== "file" ){
     		  	continue;
@@ -202,11 +204,14 @@ export default class ImageTile extends EventTarget
 					relativePath: `${cur_path}/${handle.name}`,
 					dirHandle   : dir_handle,
 					fileHandle  : handle,
-					gruopId     : gid,
+					groupId     : gid,
 					ready       : false
 				} );
+				cnt++;
 			}
 		}
+
+		return cnt;
 	}
 
 	async #createThumbnailBlobAsync( image )
@@ -358,7 +363,7 @@ export default class ImageTile extends EventTarget
 		} );
 	}
 
-	async #displayImagesAsync()
+	async #displayImagesAsync( cnt = 0 )
 	{
 		if( ! this.displayReady ) return;
 
@@ -372,12 +377,14 @@ export default class ImageTile extends EventTarget
 				this.rootElement.appendChild( image.element );
 
 				this.displayIndex++;
+
+				if( ++cnt % 100 === 0 ) await new Promise( requestAnimationFrame );
 			}
 		} finally{
 			this.displayReady = true;
 
 			if( this.images[this.displayIndex]?.ready ){
-				this.#displayImagesAsync();
+				this.#displayImagesAsync( cnt );
 			}
 		}
 	}
@@ -390,15 +397,12 @@ export default class ImageTile extends EventTarget
 		this.addWorkerPromise = ( async () => {
 			const maxjobs = Math.min( navigator.hardwareConcurrency || 4, 6 );
 			let thumbdb = {};
-			let max_entries, cnt = 0;
+			let cnt = 0;
 			const start_num_images = this.images.length;
 
 			{
 				const new_images = [];
-
-				this.#updateGalleryWidth();
-
-				await this.#findImageFilesAsync( new_images, dir_handle, gid );
+				const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
 
 				new_images.sort( ( a, b ) => {
 					return a.relativePath.localeCompare( b.relativePath, undefined, {
@@ -407,9 +411,13 @@ export default class ImageTile extends EventTarget
 					} );
 				} );
 
-				max_entries = new_images.length;
+				this.groupInfo[gid] = {};
+				this.groupInfo[gid].entries = imgs_cnt;
+
 				this.images.push( ...new_images );
 			}
+
+			this.#updateGalleryWidth();
 
 			await this.#workerPoolAsync( this.images, start_num_images, maxjobs, async ( image ) => {
 				if( signal?.aborted ) return;
@@ -451,7 +459,7 @@ export default class ImageTile extends EventTarget
 							image: image,
 							dir: dir_handle,
 							file: image.fileObj,
-							maxEntries: max_entries,
+							groupInfo: this.groupInfo[image.groupId],
 							count: cnt
 						}
 					} ) );
@@ -485,7 +493,7 @@ export default class ImageTile extends EventTarget
 										image: image,
 										dir: dir_handle,
 										file: image.fileObj,
-										maxEntries: max_entries,
+										groupInfo: this.groupInfo[image.groupId],
 										count: cnt
 									}
 								} ) );
@@ -578,6 +586,40 @@ export default class ImageTile extends EventTarget
 	getImagesCount()
 	{
 		return this.images.length;
+	}
+
+	getGroupInfo( gid )
+	{
+		return this.groupInfo[gid];
+	}
+
+	reorderGroups( gid_order )
+	{
+		if( ! this.images.length ) return;
+
+		const order = {};
+		gid_order.forEach( ( gid, index ) => { order[gid] = index; } );
+
+		this.images.sort( ( a, b ) =>
+			( order[a.groupId] ?? Number.MAX_SAFE_INTEGER ) - ( order[b.groupId] ?? Number.MAX_SAFE_INTEGER )
+		);
+
+		const fragment = document.createDocumentFragment();
+		let ready_count = 0;
+
+		for( let i = 0; i < this.images.length; i++ ){
+			const img = this.images[i];
+			if( img.element ){
+				img.element.dataset.index = i;
+				if( img.ready ){
+					fragment.appendChild( img.element );
+					ready_count++;
+				}
+			}
+		}
+
+		this.rootElement.replaceChildren( fragment );
+		this.displayIndex = ready_count;
 	}
 
     addEventListener( event, cb, flags )

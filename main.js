@@ -11,9 +11,10 @@ const mOverlayViewer = new OverlayViewer( null );
 const mNotification  = new ToastNotification();
 
 const mAddImageState = {
-	abortCtrl  : null,
-	queue      : [],
-	runHandlers: 0
+	abortCtrl    : null,
+	queue        : [],
+	runHandlers  : 0,
+	lastPromise: null
 };
 
 const mThumbState = {
@@ -27,7 +28,255 @@ const mReCalcState = {
 };
 
 let mDirs = {};
+let mDirOrder = [];
+let mDraftOrder = [];
+let mDragSrcGid = null;
 let mDeniedDirHandle = {};
+
+function setLocalStorage( id, data )
+{
+	try{
+		switch( id ){
+			case "policy-ok":
+				localStorage.setItem( id, data ? 1 : 0 );
+				break;
+			case "dir-order":
+				if( Array.isArray( data ) ){
+					localStorage.setItem( id, JSON.stringify( data ) );
+				} else{
+					throw new Error( "Invalid argument" );
+				}
+				break;
+			default:
+				throw new Error( "Invalid ID" );
+		}
+	} catch( e ){
+		console.error( e );
+		return false;
+	}
+	return true;
+}
+
+function getLocalStorage( id )
+{
+	const v = localStorage.getItem( id );
+
+	try{
+		switch( id ){
+			case "policy-ok":
+				return v === "1";
+			case "dir-order":{
+				const order = JSON.parse( v );
+				if( Array.isArray( order ) ){
+					return order;
+				} else{
+					throw new Error( "dir-order is not array." );
+				}
+			}
+		}
+	} catch( e ){
+		console.error( e );
+	}
+
+	return null;
+}
+
+function compare_dir_name( a, b, asc = true )
+{
+	const name_a = mDirs[a]?.dirHandle.name ?? "";
+	const name_b = mDirs[b]?.dirHandle.name ?? "";
+	return asc
+		? name_a.localeCompare( name_b, undefined, { numeric: true } )
+		: name_b.localeCompare( name_a, undefined, { numeric: true } );
+}
+
+async function resize_tiling()
+{
+	if( ! mReCalcState.lastPromise ){
+		mReCalcState.abortCtrl   = new AbortController();
+		mReCalcState.lastPromise = mImageTile.reCalcTilingAsync( mReCalcState.abortCtrl.signal );
+	} else if( ! mReCalcState.pending ){
+		mReCalcState.pending = true;
+		mReCalcState.abortCtrl.abort();
+
+		await mReCalcState.lastPromise.catch( ( e ) => {
+			console.error( e );
+		} );
+
+		mReCalcState.abortCtrl   = new AbortController();
+		mReCalcState.lastPromise = mImageTile.reCalcTilingAsync( mReCalcState.abortCtrl.signal );
+		mReCalcState.pending     = false;
+	}
+
+	const current_promise = mReCalcState.lastPromise;
+
+	mReCalcState.lastPromise.finally( () => {
+		if( mReCalcState.lastPromise !== current_promise ) return;
+
+		mReCalcState.abortCtrl   = null;
+		mReCalcState.lastPromise = null;
+		mReCalcState.pending     = false;
+	} );
+}
+
+function render_sort_list( focus_gid = null, focus_direction = null )
+{
+	const sort_list = document.getElementById( "sort-list" );
+	const empty     = document.getElementById( "sort-empty" );
+	const has_dirs  = mDraftOrder.length > 0;
+	const can_sort  = mDraftOrder.length > 1;
+
+	sort_list.hidden = ! has_dirs;
+	empty.hidden     = has_dirs;
+
+	document.getElementById( "sort-name-asc" ).disabled  = ! can_sort;
+	document.getElementById( "sort-name-desc" ).disabled = ! can_sort;
+	document.getElementById( "sort-reverse" ).disabled   = ! can_sort;
+	document.getElementById( "sort-ok" ).disabled        = ! has_dirs;
+
+	const fragment = document.createDocumentFragment();
+	let focus_target = null;
+
+	mDraftOrder.forEach( ( gid, index ) => {
+		const dir = mDirs[gid];
+		if( ! dir ) return;
+
+		const g_info = mImageTile.getGroupInfo( gid );
+
+		const li = document.createElement( "li" );
+		li.className = "sort-item";
+		li.draggable = true;
+		li.dataset.groupId = gid;
+
+		const entry = [
+			document.createElement( "span" ),
+			document.createElement( "span" ),
+			document.createElement( "span" ),
+			document.createElement( "span" ),
+			document.createElement( "div" )
+		];
+
+		entry[0].className = "sort-handle";
+		entry[0].setAttribute( "aria-hidden", "true" );
+		entry[0].textContent = "⋮⋮";
+
+		entry[1].className = "sort-order";
+		entry[1].textContent = String( index + 1 );
+
+		entry[2].className = "sort-name";
+		entry[2].textContent = dir.dirHandle.name;
+		entry[2].title = dir.dirHandle.name;
+
+		entry[3].className = "sort-count";
+		entry[3].textContent = g_info ? `${g_info.entries ?? 0} 枚` : "未読込";
+
+		entry[4].className = "sort-move-group";
+		li.append( ...entry );
+
+		const up_button   = document.createElement( "button" );
+		const down_button = document.createElement( "button" );
+		entry[4].append( up_button, down_button );
+
+		up_button.type = "button";
+		up_button.className = "sort-move-button";
+		up_button.textContent = "▲";
+		up_button.title = "上へ移動";
+		up_button.setAttribute( "aria-label", `${dir.dirHandle.name} を上へ移動` );
+		up_button.disabled = ( index === 0 );
+
+		down_button.type = "button";
+		down_button.className = "sort-move-button";
+		down_button.textContent = "▼";
+		down_button.title = "下へ移動";
+		down_button.setAttribute( "aria-label", `${dir.dirHandle.name} を下へ移動` );
+		down_button.disabled = ( index === mDraftOrder.length - 1 );
+
+		up_button.addEventListener( "click", () => {
+			[ mDraftOrder[index - 1], mDraftOrder[index] ] = [ mDraftOrder[index], mDraftOrder[index - 1] ];
+			render_sort_list( gid, "up" );
+		} );
+
+		down_button.addEventListener( "click", () => {
+			[ mDraftOrder[index], mDraftOrder[index + 1] ] = [ mDraftOrder[index + 1], mDraftOrder[index] ];
+			render_sort_list( gid, "down" );
+		} );
+
+		li.addEventListener( "dragstart", ( e ) => {
+			if( e.target.closest( "button" ) ){
+				e.preventDefault();
+				return;
+			}
+			mDragSrcGid = gid;
+			e.currentTarget.classList.add( "dragging" );
+			e.dataTransfer.effectAllowed = "move";
+			e.dataTransfer.setData( "text/plain", gid );
+		} );
+
+		li.addEventListener( "dragover", ( e ) => {
+			if( ! mDragSrcGid || mDragSrcGid === gid ) return;
+			e.preventDefault();
+			e.dataTransfer.dropEffect = "move";
+
+			const rect = e.currentTarget.getBoundingClientRect();
+			const insert_after = ( e.clientY >= rect.top + rect.height / 2 );
+
+			e.currentTarget.classList.remove( "drag-over-top", "drag-over-bottom" );
+			e.currentTarget.classList.add( insert_after ? "drag-over-bottom" : "drag-over-top" );
+		} );
+
+		li.addEventListener( "dragleave", ( e ) => {
+			if( ! e.currentTarget.contains( e.relatedTarget ) ){
+				e.currentTarget.classList.remove( "drag-over-top", "drag-over-bottom" );
+			}
+		} );
+
+		li.addEventListener( "drop", ( e ) => {
+			if( ! mDragSrcGid || mDragSrcGid === gid ) return;
+			e.preventDefault();
+			e.currentTarget.classList.remove( "drag-over-top", "drag-over-bottom" );
+
+			const from_idx = mDraftOrder.indexOf( mDragSrcGid );
+			if( from_idx === -1 ){
+				mDragSrcGid = null;
+				return;
+			}
+
+			const [ moved ] = mDraftOrder.splice( from_idx, 1 );
+			let to_idx = mDraftOrder.indexOf( gid );
+			if( to_idx === -1 ){
+				mDragSrcGid = null;
+				return;
+			}
+
+			const rect = e.currentTarget.getBoundingClientRect();
+			const insert_after = ( e.clientY >= rect.top + rect.height / 2 );
+			if( insert_after ) to_idx++;
+
+			mDraftOrder.splice( to_idx, 0, moved );
+		} );
+
+		li.addEventListener( "dragend", ( e ) => {
+			e.currentTarget.classList.remove( "dragging" );
+			if( mDragSrcGid ){
+				mDragSrcGid = null;
+				render_sort_list();
+			}
+		} );
+
+		if( focus_gid === gid ){
+			if( focus_direction === "up" ){
+				focus_target = up_button.disabled ? down_button : up_button;
+			} else if( focus_direction === "down" ){
+				focus_target = down_button.disabled ? up_button : down_button;
+			}
+		}
+
+		fragment.appendChild( li );
+	} );
+
+	sort_list.replaceChildren( fragment );
+	if( focus_target ) focus_target.focus();
+}
 
 function update_status()
 {
@@ -36,47 +285,46 @@ function update_status()
 	document.getElementById( "empty" ).hidden = ( cnt !== 0 );
 }
 
-async function add_image_wrapper_async( dir_handle, id )
+function add_image_wrapper( dir_handle, id )
 {
 	if( dir_handle && ( ! mAddImageState.abortCtrl?.signal.aborted ) ){
 		mAddImageState.queue.push( [ dir_handle, id ] );
 	}
 
-	if( mAddImageState.abortCtrl ) return;
-	mAddImageState.abortCtrl = new AbortController();
+	if( mAddImageState.abortCtrl ) return mAddImageState.lastPromise;
+	mAddImageState.abortCtrl   = new AbortController();
+	mAddImageState.lastPromise = ( async () => {
+		try{
+			mThumbState.abortCtrl?.abort();
+			try{
+				await mImageTile.waitForCreateThumbnails();
+			} catch( e ){
+				console.error( e );
+			} finally{
+				mThumbState.abortCtrl = new AbortController();
+			};
 
-	mThumbState.abortCtrl?.abort();
-	try{
-		await mImageTile.waitForCreateThumbnails();
-	} catch( e ){
-		console.error( e );
-	} finally{
-		mThumbState.abortCtrl = new AbortController();
-	};
+			while( ! mAddImageState.abortCtrl.signal.aborted ){
+				if( ! mAddImageState.queue.length ) break;
 
-	while( ! mAddImageState.abortCtrl.signal.aborted ){
-		if( ! mAddImageState.queue.length ) break;
+				const dir = mAddImageState.queue.shift();
 
-		const dir = mAddImageState.queue.shift();
+				mImageTile.addImagesByDirHandle( dir[0], dir[1], mAddImageState.abortCtrl.signal );
+				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
 
-		mImageTile.addImagesByDirHandle( dir[0], dir[1], mAddImageState.abortCtrl.signal );
-		mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
-
-		await mImageTile.waitForParseImages().catch( ( e ) => {
-			if( e instanceof AggregateError ){
-				console.error( e.errors );
+				await mImageTile.waitForParseImages().catch( ( e ) => {
+					if( e instanceof AggregateError ){
+						console.error( e.errors );
+					}
+				} );
 			}
-		} );
-	}
-	
-	const aborted = mAddImageState.abortCtrl.signal.aborted
-	mAddImageState.abortCtrl = null;
+		} finally{
+			mAddImageState.abortCtrl   = null;
+			mAddImageState.lastPromise = null;
+		}
+	} )();
 
-	if( ( ! aborted ) && mAddImageState.queue.length ) add_image_wrapper_async( null );
-	
-	//if( mAddImageState.abortCtrl.signal.aborted ){
-	//	throw( new DOMException( "UserCancel", "AbortError" ) );
-	//}
+	return mAddImageState.lastPromise;
 }
 
 document.getElementById( "app-name" ).addEventListener( "click", () => {
@@ -85,11 +333,7 @@ document.getElementById( "app-name" ).addEventListener( "click", () => {
 
 document.getElementById( "policy-ok" ).addEventListener( "click", () => {
 	document.getElementById( "policy-modal" ).close();
-	try{
-		localStorage.setItem( "policy-ok", "1" );
-	} catch( e ){
-		console.error( e );
-	}
+	setLocalStorage( "policy-ok", true );
 } );
 
 document.getElementById( "add" ).addEventListener( "click", async ( e ) =>
@@ -116,6 +360,10 @@ document.getElementById( "add" ).addEventListener( "click", async ( e ) =>
 			Object.assign( mDirs,
 				await mIndexedDbHash.storeDataAsync( "dirs", { [id]: { dirHandle: dir } } )
 			);
+			if( ! mDirOrder.includes( id ) ){
+				mDirOrder.push( id );
+				setLocalStorage( "dir-order", mDirOrder );
+			}
 		} catch( e ){
 			console.error( e );
 			mNotification.show( `フォルダ "${dir.name}" はギャラリーに追加されましたがフォルダ自体の登録には失敗しました。このフォルダの画像は次回読み込まれません。` );
@@ -132,7 +380,7 @@ document.getElementById( "add" ).addEventListener( "click", async ( e ) =>
 		}
 	}
 
-	await add_image_wrapper_async( dir, id );
+	await add_image_wrapper( dir, id );
 
 	update_status();
 } );
@@ -145,22 +393,6 @@ document.getElementById( "delete-ok" ).addEventListener( "click", async ( e ) =>
 	add_button.disabled   = true;
 
 	try {
-		/*if( mAddImageState.abortCtrl ){
-			mAddImageState.abortCtrl.abort();
-
-			try{
-				await Promise.all( [
-					mImageTile.waitForParseImages(),
-					mImageTile.waitForCreateThumbnails()
-				] );
-			} catch( e ){
-				if( e.name !== "AbortError" ){
-					console.error( e );
-				}
-			}
-			mAddImageState.abortCtrl = null;
-		}*/
-
 		mAddImageState.abortCtrl?.abort();
 		mThumbState.abortCtrl?.abort();
 
@@ -184,6 +416,7 @@ document.getElementById( "delete-ok" ).addEventListener( "click", async ( e ) =>
 		await mIndexedDbHash.clearDbAsync();
 
 		mDirs = {};
+		mDirOrder = [];
 	} catch( e ){
 		console.error( e );
 	} finally{
@@ -205,16 +438,24 @@ document.getElementById( "rebuild-ok" ).addEventListener( "click", async () => {
 		for( const key of Object.keys( mDeniedDirHandle ) ){
 			const perm = await mDeniedDirHandle[key].dirHandle.requestPermission( { mode: "read" } );
 			if( perm !== "granted" ){
-				console.log( `nImgViewer: Permission denied to read for the directory: ${mDeniedDirHandle[key].dirHandle.name }` );
+				console.log( `nImgViewer: Permission denied to read the directory: ${mDeniedDirHandle[key].dirHandle.name }` );
 			} else{
 				accpeted_dir_handle[key] = mDeniedDirHandle[key];
 			}
 			delete mDeniedDirHandle[key];
 		}
 
-		for( const key of Object.keys( accpeted_dir_handle ) ){
-			await add_image_wrapper_async( accpeted_dir_handle[key].dirHandle, key );
+		let reorder = false;
+		for( const key of mDirOrder ){
+			if( ! ( key in accpeted_dir_handle ) ) continue;
+			await add_image_wrapper( accpeted_dir_handle[key].dirHandle, key );
 			update_status();
+			reorder = true;
+		}
+
+		if( reorder ){
+			mImageTile.reorderGroups( mDirOrder );
+			resize_tiling();
 		}
 	} finally{
 		const cnt_denied = Object.keys( mDeniedDirHandle ).length;
@@ -238,6 +479,54 @@ document.getElementById( "rebuild-abort" ).addEventListener( "click", async () =
 	mNotification.show( "アクセスが拒否されたため処理を中断しました。再試行するにはページを再読み込みしてください。", true );
 } );
 
+document.getElementById( "settings" ).addEventListener( "click", () => {
+	mDraftOrder = [ ...mDirOrder ];
+	render_sort_list();
+	document.getElementById( "sort-modal" ).showModal();
+} );
+
+document.getElementById( "sort-name-asc" ).addEventListener( "click", () => {
+	mDraftOrder.sort( ( a, b ) => compare_dir_name( a, b, true ) );
+	render_sort_list();
+} );
+
+document.getElementById( "sort-name-desc" ).addEventListener( "click", () => {
+	mDraftOrder.sort( ( a, b ) => compare_dir_name( a, b, false ) );
+	render_sort_list();
+} );
+
+document.getElementById( "sort-reverse" ).addEventListener( "click", () => {
+	mDraftOrder.reverse();
+	render_sort_list();
+} );
+
+document.getElementById( "sort-cancel" ).addEventListener( "click", () => {
+	document.getElementById( "sort-modal" ).close();
+} );
+
+document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
+	const ok_button     = document.getElementById( "sort-ok" );
+	const cancel_button = document.getElementById( "sort-cancel" );
+
+	ok_button.disabled     = true;
+	cancel_button.disabled = true;
+
+	try{
+		if( mAddImageState.lastPromise ) await mAddImageState.lastPromise;
+
+		mDirOrder = mDraftOrder;
+		setLocalStorage( "dir-order", mDirOrder );
+		mImageTile.reorderGroups( mDirOrder );
+		resize_tiling();
+
+		document.getElementById( "sort-modal" ).close();
+		mNotification.show( "フォルダの表示順を更新しました。" );
+	} finally{
+		ok_button.disabled     = false;
+		cancel_button.disabled = false;
+	}
+} );
+
 document.addEventListener( "DOMContentLoaded", async () => {
 	mIndexedDbHash.addEventListener( "idh_upgrade", () => {
 		mNotification.show( "ギャラリーが初期化されました。", true );
@@ -253,13 +542,16 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	mImageTile.addEventListener( "it_knowndir", async ( e ) => {
 		mNotification.show( `フォルダ "${e.detail.dir.name}" は既にギャラリーに追加されています。` );
+		delete mDirs[e.detail.id];
+		mDirOrder = mDirOrder.filter( ( id ) => id !== e.detail.id );
+		setLocalStorage( "dir-order", mDirOrder );
 		await mIndexedDbHash.removeDataAsync( "dirs", [ e.detail.id ] ).catch( ( e ) => {
 			console.error( e );
 		} );
 	} );
 	
 	mImageTile.addEventListener( "it_preloadimage", ( e ) => {
-		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.maxEntries}) ${e.detail.file.name}` );
+		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.file.name}` );
 	} );
 
 	document.body.appendChild( mOverlayViewer.getRootElement() );
@@ -268,40 +560,13 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	try{
 		mDirs = await mIndexedDbHash.loadDataAsync( "dirs" );
+		mDirOrder = getLocalStorage( "dir-order" );
 		await mImageTile.loadThumbsFromDbAsync();
 	} catch( e ){
 		console.error( e );
 		mNotification.show( "ギャラリーの読み込みに失敗しました。", true );
 		return;
 	}
-
-	const resize_tiling = async () => {
-		if( ! mReCalcState.lastPromise ){
-			mReCalcState.abortCtrl   = new AbortController();
-			mReCalcState.lastPromise = mImageTile.reCalcTilingAsync( mReCalcState.abortCtrl.signal );
-		} else if( ! mReCalcState.pending ){
-			mReCalcState.pending = true;
-			mReCalcState.abortCtrl.abort();
-			
-			await mReCalcState.lastPromise.catch( ( e ) => {
-				console.error( e );
-			} );
-
-			mReCalcState.abortCtrl   = new AbortController();
-			mReCalcState.lastPromise = mImageTile.reCalcTilingAsync( mReCalcState.abortCtrl.signal );
-			mReCalcState.pending     = false;
-		}
-
-		const current_promise = mReCalcState.lastPromise;
-
-		mReCalcState.lastPromise.finally( () => {
-			if( mReCalcState.lastPromise !== current_promise ) return;
-
-			mReCalcState.abortCtrl   = null;
-			mReCalcState.lastPromise = null;
-			mReCalcState.pending     = false;
-		}) ;
-	};
 
 	const observer = new ResizeObserver( ( () => {
 		let prev_width = null;
@@ -324,12 +589,10 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	observer.observe( mImageTile.getRootElement() );
 
-	for( const key of Object.keys( mDirs ).sort( ( a, b ) =>
-		mDirs[b].dirHandle.name.localeCompare( mDirs[a].dirHandle.name, undefined, { numeric: true } )
-	) ){
+	for( const key of mDirOrder ){
 		const perm = await mDirs[key].dirHandle.queryPermission( { mode: "read" } );
 		if( perm === "granted" ){
-			await add_image_wrapper_async( mDirs[key].dirHandle, key );
+			await add_image_wrapper( mDirs[key].dirHandle, key );
 		} else{
 			mDeniedDirHandle[key] = mDirs[key];
 		}
@@ -346,11 +609,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		resize_tiling();
 	}
 
-	try{
-		if( ! localStorage.getItem( "policy-ok" ) && ! Object.keys( mDirs ).length ){
-			document.getElementById( "policy-modal" ).showModal();
-		}
-	} catch( e ){
-		console.error( e );
+	if( ! getLocalStorage( "policy-ok" ) && ! Object.keys( mDirs ).length ){
+		document.getElementById( "policy-modal" ).showModal();
 	}
 } );
