@@ -15,10 +15,10 @@
 <body>	
 	<header>
 		<h1 id="app-name">nImgViewer</h1>
+		<button type="button" id="theme" title=""></button>
 		<button type="button" id="add" title="フォルダを追加">フォルダを追加</button>
-		<button type="button" id="settings" title="表示順の設定">表示順の設定</button>
+		<button type="button" id="sort" title="ソート">ソート</button>
 		<button type="button" id="reset" commandfor="delete-modal" command="show-modal" title="追加されたフォルダを全てクリア">フォルダをクリア</button>
-		<span id="status">0 枚</span>
 	</header>
 
 	<main>
@@ -56,7 +56,8 @@
 	</dialog>
 
 	<dialog id="sort-modal">
-		<h2>フォルダ表示順</h2>
+		<h2>フォルダ表示順 <span id="status">0 枚</span></h2>
+
 		<p class="sort-desc">ドラッグまたは上下ボタンで表示順を並び替えられます。</p>
 		<div class="sort-toolbar">
 			<button type="button" id="sort-name-asc">名前順 (昇順)</button>
@@ -72,7 +73,7 @@
 	</dialog>
 
 	<footer>
-		<p>nImgViewer © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
+		<p>nImgViewer v261207 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
 	</footer>
 
 </body>

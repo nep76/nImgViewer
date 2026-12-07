@@ -28,15 +28,19 @@ const mReCalcState = {
 };
 
 let mDirs = {};
+let mDeniedDirHandle = {};
+
 let mDirOrder = [];
 let mDraftOrder = [];
 let mDragSrcGid = null;
-let mDeniedDirHandle = {};
 
 function setLocalStorage( id, data )
 {
 	try{
 		switch( id ){
+			case "theme":
+				localStorage.setItem( id, ( parseInt( data, 10 ) || 0 ) % 3 );
+				break;
 			case "policy-ok":
 				localStorage.setItem( id, data ? 1 : 0 );
 				break;
@@ -61,23 +65,23 @@ function getLocalStorage( id )
 {
 	const v = localStorage.getItem( id );
 
-	try{
-		switch( id ){
-			case "policy-ok":
-				return v === "1";
-			case "dir-order":{
+	switch( id ){
+		case "theme":
+			return parseInt( v, 10 ) || 0;
+		case "policy-ok":
+			return v === "1";
+		case "dir-order":
+			if( v ){
 				const order = JSON.parse( v );
 				if( Array.isArray( order ) ){
 					return order;
 				} else{
-					throw new Error( "dir-order is not array." );
+					console.error( "dir-order is not array." );
 				}
 			}
-		}
-	} catch( e ){
-		console.error( e );
+			return [];
 	}
-
+	
 	return null;
 }
 
@@ -285,6 +289,35 @@ function update_status()
 	document.getElementById( "empty" ).hidden = ( cnt !== 0 );
 }
 
+function apply_theme( theme )
+{
+	const theme_button = document.getElementById( "theme" );
+
+	theme_button.classList.remove( "theme-auto", "theme-light", "theme-dark" );
+	switch( theme ){
+		case 0: // auto
+			theme_button.title = "テーマ：自動"
+			theme_button.classList.add( "theme-auto" );
+			delete document.documentElement.dataset.theme;
+			break;
+		case 1: // light
+			theme_button.title = "テーマ：ライト";
+			theme_button.classList.add( "theme-light" );
+			document.documentElement.dataset.theme = "light";
+			break;
+		case 2: // dark
+			theme_button.title = "テーマ：ダーク";
+			theme_button.classList.add( "theme-dark" );
+			document.documentElement.dataset.theme = "dark";
+			break;
+		default:
+			console.error( "Invalid theme id" );
+			return false;
+	}
+	theme_button.textContent = theme_button.title;	
+	return true;
+}
+
 function add_image_wrapper( dir_handle, id )
 {
 	if( dir_handle && ( ! mAddImageState.abortCtrl?.signal.aborted ) ){
@@ -479,8 +512,8 @@ document.getElementById( "rebuild-abort" ).addEventListener( "click", async () =
 	mNotification.show( "アクセスが拒否されたため処理を中断しました。再試行するにはページを再読み込みしてください。", true );
 } );
 
-document.getElementById( "settings" ).addEventListener( "click", () => {
-	mDraftOrder = [ ...mDirOrder ];
+document.getElementById( "sort" ).addEventListener( "click", () => {
+	if( mDirOrder ) mDraftOrder = [ ...mDirOrder ];
 	render_sort_list();
 	document.getElementById( "sort-modal" ).showModal();
 } );
@@ -527,11 +560,16 @@ document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
 	}
 } );
 
+document.getElementById( "theme" ).addEventListener( "click", () => {
+	const next_theme = ( getLocalStorage( "theme" ) + 1 ) % 3;
+	if( apply_theme( next_theme ) ) setLocalStorage( "theme", next_theme );
+} );
+
 document.addEventListener( "DOMContentLoaded", async () => {
 	mIndexedDbHash.addEventListener( "idh_upgrade", () => {
 		mNotification.show( "ギャラリーが初期化されました。", true );
 	} );
-
+	
 	mImageTile.addEventListener( "click", ( e ) => {
 		const img = e.target.closest( "img" );
 		if( ! img || ! mImageTile.getRootElement().contains( img ) ) return;
@@ -553,6 +591,8 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	mImageTile.addEventListener( "it_preloadimage", ( e ) => {
 		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.file.name}` );
 	} );
+
+	apply_theme( getLocalStorage( "theme" ) );
 
 	document.body.appendChild( mOverlayViewer.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
@@ -589,6 +629,10 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	observer.observe( mImageTile.getRootElement() );
 
+	if( ! getLocalStorage( "policy-ok" ) && ! Object.keys( mDirs ).length ){
+		document.getElementById( "policy-modal" ).showModal();
+	}
+
 	for( const key of mDirOrder ){
 		const perm = await mDirs[key].dirHandle.queryPermission( { mode: "read" } );
 		if( perm === "granted" ){
@@ -607,9 +651,5 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	
 	if( ! mReCalcState.pending ){
 		resize_tiling();
-	}
-
-	if( ! getLocalStorage( "policy-ok" ) && ! Object.keys( mDirs ).length ){
-		document.getElementById( "policy-modal" ).showModal();
-	}
+	}	
 } );

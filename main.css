@@ -1,42 +1,34 @@
 :root {
-	color-scheme: light dark;
+    --radius: 8px;
+    
+    --theme:     light-dark(#fcfaf9, #222);
 
-	--bg-body: light-dark(#f5f6f8, #222);
-	--bg-surface: light-dark(#fff, #333);
-	--bg-surface-sub: light-dark(#eef0f3, #2d2d2d);
-	--bg-gallery-item: light-dark(#e4e6eb, #272727);
-	--bg-item: light-dark(#fff, #383838);
-	--bg-item-hover: light-dark(#f0f3f8, #404040);
-	--bg-ctrl: light-dark(#e2e5ea, #444);
-	--bg-button: light-dark(#d8dce3, #555);
-	--bg-close-focus: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-	--bg-backdrop: light-dark(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6));
+    --primary:   light-dark(#333, #ddd);
+    --secondary: light-dark(#555, #bbb);
+    --tertiary:  light-dark(#888, #999);
+	--muted:     light-dark(#aaa, #888);
 
-	--text-primary: light-dark(#222, #ddd);
-	--text-secondary: light-dark(#333, #ccc);
-	--text-heading: light-dark(#444, #bbb);
-	--text-button: light-dark(#444, #aaa);
-	--text-button-focus: light-dark(#111, #fff);
-	--text-muted: light-dark(#666, #999);
-	--text-subtle: light-dark(#777, #888);
-	--text-on-accent: #fff;
+    --bg-primary: light-dark(#eceae9, #333);
+    --bg-secondary: light-dark(#dedcd9, #3d3d3d);
+	--bg-tertiary: light-dark(#ceccc9, #444);
+	--bg-dark: light-dark(#e4e2de, #2d2d2d);
+    --bg-backdrop: #00000066;
 
-	--accent-color: #3f6fc4;
-	--accent-hover: light-dark(#3362b8, #4f80d6);
-	--border-divider: light-dark(#d0d4dc, #666);
-	--border-item-hover: light-dark(#c4c9d4, #555);
+    --accent-color-primary: #3f6fc4;
+    --accent-color-secondary: #4f80d6;
+	--accent-color-related: #ddd;
 
-	--scrollbar-thumb: light-dark(#b0b5bf, #888);
-	--scrollbar-track: var(--bg-surface);
-	--shadow-popup: light-dark(rgba(0, 0, 0, 0.18), #0004);
+	--bg-button: light-dark(#d0d0d0, #555);
+
+    color-scheme: light dark;
 }
 
 :root[data-theme="light"] {
-	color-scheme: light;
+    color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-	color-scheme: dark;
+    color-scheme: dark;
 }
 
 @keyframes bounce {
@@ -67,8 +59,8 @@ html:has(dialog[open]) {
 body {
 	font-family: -apple-system,BlinkMacSystemFont,segoe ui,Roboto,Oxygen,Ubuntu,Cantarell,open sans,helvetica neue,sans-serif;
  	margin: 0;
- 	background: var(--bg-body);
- 	color: var(--text-primary);
+ 	background: var(--theme);
+ 	color: var(--primary);
 	min-height: 100vh;
 	display: flex;
     flex-direction: column;
@@ -82,7 +74,7 @@ header {
   	align-items: center;
   	gap: 12px;
   	padding: 8px 12px;
-  	background: var(--bg-surface);
+  	background-color: var(--bg-primary);
 }
 
 main {
@@ -95,17 +87,17 @@ footer {
 	margin-top: 25px;
 	margin-bottom: 25px;
 	text-align: center;
-	color: var(--text-subtle);
+	color: var(--muted);
 	font-size: 12px;
 }
 
 footer a{
-	color: var(--text-muted);
+	color: var(--tertiary);
 }
 
 footer a:focus,
 footer a:hover {
-	color: var(--text-heading);
+	color: var(--secondary);
 }
 
 footer #invoke-policy-modal {
@@ -116,22 +108,22 @@ footer #invoke-policy-modal {
 	font-weight: normal;
 	text-decoration: underline;
 	border: none;
-	color: var(--text-muted);
+	color: var(--tertiary);
 }
 
 footer #invoke-policy-modal:focus,
 footer #invoke-policy-modal:hover {
 	background: none;
-	color: var(--text-heading);
+	color: var(--secondary);
 }
 
 h1 {
 	padding: 0;
 	margin: 0;
 	font-size: 24px;
-	color: var(--text-muted);
+	color: var(--tertiary);
 	position: absolute;
-	right: 25px;
+	right: 50px;
 	cursor: pointer;
 }
 
@@ -147,7 +139,7 @@ h1:before {
 }
 
 h1:hover {
-	color: var(--text-heading);
+	color: var(--secondary);
 }
 
 button {
@@ -157,11 +149,17 @@ button {
   	border: 2px solid transparent;
   	border-radius: 6px;
   	background-color: var(--bg-button);
-  	color: var(--text-button);
+  	color: var(--primary);
   	font: inherit;
   	font-weight: bold;
   	cursor: pointer;
   	display: inline-block;
+}
+
+@media (max-width: 767px) {
+	header h1 {
+		font-size: 0;
+	}
 }
 
 header button {
@@ -180,13 +178,17 @@ header button::before {
     width: 70%;
     height: 70%;
 
-    background-color: var(--text-primary);
+    background-color: var(--primary);
+}
+
+header button:hover::before {
+	background-color: var(--accent-color-related);
 }
 
 button:focus {
-	border: 2px solid var(--accent-color);
+	border: 2px solid var(--accent-color-primary);
 	background-color: var(--bg-button);
-	color: var(--text-button-focus);
+	color: var(--primary);
   	outline: 0;
   	outline-offset: 0;
 }
@@ -197,16 +199,15 @@ button:disabled {
 }
 
 button:not(:disabled):hover {
-  	background-color: var(--accent-color);
-  	color: var(--text-on-accent);
+  	background-color: var(--accent-color-primary);
+  	color: var(--accent-color-related);
 }
 
 dialog {
-  	color: var(--text-primary);
-  	border: 1px solid var(--accent-color);
+  	color: var(--primary);
+  	border: 1px solid var(--accent-color-primary);
 	border-radius: 10px;
-	background-color: var(--bg-surface);
-  	scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+	background-color: var(--bg-primary);
 	overscroll-behavior: contain;
 	/*min-width: 30%;*/
 	text-align: center;
@@ -241,26 +242,27 @@ dialog:open::backdrop {
 }
 
 dialog.alert {
-	background-color: var(--bg-surface);
 	padding-left: 80px;
 }
 
 dialog.alert::before {
     content: "";
     position: absolute;
-    top: 20%;
+    top: 50%;
     left: 15px;
+	transform: translateY(-50%);
 
     width: 50px;
     height: 50px;
 
-    background-color: var(--text-primary);
+    background-color: var(--primary);
 
     mask: url( "./alert.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./alert.svg" ) center / contain no-repeat;
 }
 
-dialog.alert p {
+dialog p {
+	font-size: 14px;
 	text-align: left;
 }
 
@@ -271,15 +273,44 @@ dialog.alert p {
     mask: url( "./folderopen.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./folderopen.svg" ) center / contain no-repeat;
 }
-
-#settings::before {
+#sort::before {
     mask: url( "./sort.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./sort.svg" ) center / contain no-repeat;
 }
-
 #reset::before {
     mask: url( "./reset.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./reset.svg" ) center / contain no-repeat;
+}
+
+#theme {
+	position:absolute;
+	right: 0;
+
+	background-color: transparent;
+	border-style: solid;
+	border-color: var(--bg-tertiary);
+	border-width: 0 0 0 1px;
+	border-radius: 0;
+}
+#theme::before {
+	width: 50%;
+	height: 50%;
+	background-color: var(--secondary);
+}
+#theme:hover::before {
+	background-color: var(--primary);
+}
+#theme.theme-auto::before {
+    mask: url( "./theme.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./theme.svg" ) center / contain no-repeat;
+}
+#theme.theme-light::before {
+    mask: url( "./sun.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./sun.svg" ) center / contain no-repeat;
+}
+#theme.theme-dark::before {
+    mask: url( "./moon.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./moon.svg" ) center / contain no-repeat;
 }
 
 #gallery {
@@ -290,14 +321,14 @@ dialog.alert p {
 }
 
 #gallery img {
-	background-color: var(--bg-gallery-item);
+	background-color: var(--bg-primary);
 	border-radius:8px;
 	cursor: pointer;
 }
 
 #empty {
 	padding: 16px 15px;
-  	color: var(--text-on-accent);
+  	color: var(--accent-color-related);
   	font-size: 14px;
 	font-weight: bold;
 
@@ -308,9 +339,9 @@ dialog.alert p {
 	align-items: center;
 	gap: 8px;
 
-    background: var(--accent-color);
+    background: var(--accent-color-primary);
     border-radius: 8px;
-    box-shadow: 0 2px 8px var(--shadow-popup);
+    box-shadow: 0 2px 8px var(--bg-backdrop);
 
     width: max-content;
 	z-index: 10;
@@ -333,12 +364,12 @@ dialog.alert p {
     left: 28px;
     bottom:100%;
     border: 8px solid transparent;
-    border-bottom-color: var(--accent-color);
+    border-bottom-color: var(--accent-color-primary);
 }
 
 span#status {
  	font-size: 13px;
-  	color: var(--text-heading);
+  	color: var(--secondary);
 	font-family: Verdana, Geneva, Tahoma, sans-serif;
 }
 
@@ -359,7 +390,7 @@ dialog#policy-modal:open {
 dialog#policy-modal h1 {
 	position: relative;
 	right: auto;
-	color: var(--text-primary);
+	color: var(--secondary);
 	text-align: center;
 	cursor: auto;
 }
@@ -367,7 +398,7 @@ dialog#policy-modal h1 {
 dialog#policy-modal div {
 	overflow: auto;
 	border-radius: 10px;
-	background-color: var(--bg-surface-sub);
+	background-color: var(--bg-dark);
 	padding-left: 15px;
 	padding-right: 15px;
 	flex: 1;
@@ -382,8 +413,8 @@ dialog#policy-modal button {
 
 dialog#policy-modal h2 {
 	font-size: medium;
-	border-bottom: 1px solid var(--border-divider);
-	color: var(--text-heading);
+	border-bottom: 1px solid var(--muted);
+	color: var(--secondary);
 	margin-top: 1.5em;
 	margin-bottom: 5px;
 }
@@ -397,14 +428,14 @@ dialog#policy-modal ul {
 dialog#policy-modal ul li {
 	padding: 3px 2px;
 	margin-bottom: 2px;
-	color: var(--text-muted);
+	color: var(--tertiary);
 	letter-spacing: 0.1px;
 	line-break: strict;
 }
 
 dialog#policy-modal ul li strong {
 	font-weight: normal;
-	color: var(--text-primary);
+	color: var(--primary);
 }
 
 
@@ -424,13 +455,10 @@ dialog#sort-modal:open {
 dialog#sort-modal h2 {
 	margin: 0;
 	font-size: 18px;
-	color: var(--text-primary);
 }
 
 dialog#sort-modal .sort-desc {
 	margin: 0;
-	font-size: 13px;
-	color: var(--text-button);
 }
 
 dialog#sort-modal .sort-toolbar {
@@ -443,8 +471,6 @@ dialog#sort-modal .sort-toolbar button {
 	height: 32px;
 	padding: 0 12px;
 	font-size: 12px;
-	background-color: var(--bg-ctrl);
-	color: var(--text-secondary);
 }
 
 dialog#sort-modal #sort-list {
@@ -452,7 +478,7 @@ dialog#sort-modal #sort-list {
 	margin: 0;
 	padding: 8px;
 	border-radius: 10px;
-	background-color: var(--bg-surface-sub);
+	background-color: var(--theme);
 	overflow-y: auto;
 	flex: 1;
 	min-height: 120px;
@@ -468,15 +494,15 @@ dialog#sort-modal .sort-item {
 	gap: 8px;
 	padding: 6px 8px;
 	border-radius: 6px;
-	background-color: var(--bg-item);
+	background-color: var(--bg-secondary);
 	border: 1px solid transparent;
 	cursor: grab;
 	user-select: none;
 }
 
 dialog#sort-modal .sort-item:hover {
-	background-color: var(--bg-item-hover);
-	border-color: var(--border-item-hover);
+	background-color: var(--bg-tertiary);
+	border-color: var(--accent-color-primary);
 }
 
 dialog#sort-modal .sort-item.dragging {
@@ -485,15 +511,15 @@ dialog#sort-modal .sort-item.dragging {
 }
 
 dialog#sort-modal .sort-item.drag-over-top {
-	box-shadow: inset 0 2px 0 var(--accent-color);
+	box-shadow: inset 0 2px 0 var(--accent-color-primary);
 }
 
 dialog#sort-modal .sort-item.drag-over-bottom {
-	box-shadow: inset 0 -2px 0 var(--accent-color);
+	box-shadow: inset 0 -2px 0 var(--accent-color-primary);
 }
 
 dialog#sort-modal .sort-handle {
-	color: var(--text-subtle);
+	color: var(--tertiary);
 	font-size: 14px;
 	line-height: 1;
 	letter-spacing: -1px;
@@ -504,7 +530,7 @@ dialog#sort-modal .sort-order {
 	min-width: 22px;
 	text-align: center;
 	font-size: 12px;
-	color: var(--text-button);
+	color: var(--secondary);
 	font-family: Verdana, Geneva, Tahoma, sans-serif;
 	flex-shrink: 0;
 }
@@ -516,13 +542,13 @@ dialog#sort-modal .sort-name {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-size: 14px;
-	color: var(--text-primary);
+	color: var(--primary);
 }
 
 dialog#sort-modal .sort-count {
 	font-size: 12px;
-	color: var(--text-muted);
-	background-color: var(--bg-surface-sub);
+	color: var(--secondary);
+	background-color: var(--bg-dark);
 	padding: 2px 8px;
 	border-radius: 999px;
 	flex-shrink: 0;
@@ -540,16 +566,14 @@ dialog#sort-modal .sort-move-btn {
 	padding: 0;
 	font-size: 11px;
 	line-height: 1;
-	background-color: var(--bg-ctrl);
-	color: var(--text-secondary);
 }
 
 dialog#sort-modal #sort-empty {
 	margin: 0;
 	padding: 28px 16px;
 	border-radius: 10px;
-	background-color: var(--bg-surface-sub);
-	color: var(--text-muted);
+	background-color: var(--bg-secondary);
+	color: var(--secondary);
 	text-align: center;
 	font-size: 14px;
 }
@@ -560,56 +584,4 @@ dialog#sort-modal .sort-actions {
 	gap: 10px;
 	margin-top: 4px;
 }
-
-dialog#sort-modal #sort-ok:not(:disabled) {
-	background-color: var(--bg-button);
-}
-
-dialog#sort-modal #sort-ok:not(:disabled):hover {
-	background-color: var(--accent-hover);
-}
-
-dialog#OverlayViewer {
-	overflow: visible;
-	gap: 2px;
-}
-
-#OverlayViewer-ctrl {
-	width: 100%;
-	max-width: 400px;
-	border-radius: 10px;
-	background-color: var(--bg-ctrl);
-	margin-left: auto;
-	margin-right: auto;
-	padding-left: 21px;
-	display: flex;
-	align-items: center;
-	gap: 2px;
-}
-
-#OverlayViewer-ctrl input#OverlayViewer-zoom {
-	flex: 1;
-	min-width: 0;
-	vertical-align: bottom;;
-	cursor: pointer;
-}
-
-#OverlayViewer-ctrl span#OverlayViewer-zoom-num {
-	flex: 0 0 45px;
-	font-family: Verdana, Geneva, Tahoma, sans-serif;
-	font-size: 13px;
-	padding: 0 15px 0 5px;
-	cursor: pointer;
-}
-
-#OverlayViewer-ctrl button#OverlayViewer-close {
-	background-color: transparent;
-	font-weight: bold;
-	border-width : 0;
-	flex: 0 0 45px;
-}
-#OverlayViewer-ctrl button#OverlayViewer-close:focus {
-	background-color: var(--bg-close-focus);
-}
-
 

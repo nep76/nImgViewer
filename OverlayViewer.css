@@ -1,12 +1,11 @@
 dialog#OverlayViewer {
-  	color: #ddd;
-  	border: 1px solid  #3f6fc4;
-  	background: #333;
+  	color: var(--primary,  #ddd);
+  	border: 1px solid var(--accent-color-primary,  #3f6fc4);
+  	background-color: var(--theme, #333);
   	border-radius: 10px;
-  	scrollbar-color: #888 #333;
 	overscroll-behavior: contain;
   	text-align: center;    
-    overflow: visible !important;
+    overflow: visible;
     position: fixed;
     padding: 0 16px;
     width: 95vw;
@@ -20,7 +19,7 @@ dialog#OverlayViewer:open {
 }
 
 dialog#OverlayViewer::backdrop {
-  	background-color: rgba( 0, 0, 0, 0.6 );
+  	background-color: var(--bg-backdrop);
 }
 
 dialog#OverlayViewer button {
@@ -28,32 +27,34 @@ dialog#OverlayViewer button {
   	padding: 0 20px;
   	border: 2px solid transparent;
   	border-radius: 6px;
-  	background: #555;
-  	color: #aaa;
+  	background-color: transparent;
+  	color: var(--secondary, #aaa);
   	font: inherit;
   	font-weight: bold;
   	cursor: pointer;
   	display: inline-block;
 }
 
+dialog#OverlayViewer button:focus {
+	border: 2px solid  var(--accent-color-primary, #3f6fc4);
+	background: var(--bg-secondary,  #555);
+	color: var(--accent-color-related, #fff);
+  	outline: 0;	
+  	outline-offset: 0;
+}
+
 dialog#OverlayViewer button:hover {
-  	background: #3f6fc4 !important;
+  	background-color: var(--accent-color-primary,  #3f6fc4);
   	color: white;
 }
 
-dialog#OverlayViewer button:focus {
-	border: 2px solid  #3f6fc4;
-	background: #555;
-	color: white;
-  	outline: 0;
-  	outline-offset: 0;
-}
 
 dialog#OverlayViewer #OverlayViewer-ctrl {
     flex: 0 0 42px;
 	width: 100%;
+	max-width: 400px;
 	border-radius: 10px;
-	background-color: #444;
+	background-color: var(--bg-primary,  #444);
 	margin-left: auto;
 	margin-right: auto;
 	padding-left: 21px;
@@ -69,28 +70,50 @@ dialog#OverlayViewer #OverlayViewer-ctrl label {
 dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"] {
 	appearance: none;
 	margin: 2px;
-	background-color: #444;
+	background-color: var(--bg-button, #444);
 	background-repeat: no-repeat;
 	background-position: center;
 	background-size: 20px;
 	border-radius: 10px;
 	width: 40px;
 	height: 40px;
-}
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:checked {
-	background-color: #666 !important;
+	position: relative;
 }
 dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:hover {
-	background-color: #3f6fc4;
+	background-color: var(--accent-color-primary,  #3f6fc4);
 }
-dialog#OverlayViewer #OverlayViewer-grayscale {
-	background-image: url( "./grayscale.svg" );
+dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:checked {
+	background-color: var(--accent-color-secondary, #666);
 }
-dialog#OverlayViewer #OverlayViewer-flip-x {
-	background-image: url( "./flip-x.svg" );
+dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+	transform: translate( -50%, -50%);
+
+    width: 70%;
+    height: 70%;
+
+    background-color: var(--primary);
 }
-dialog#OverlayViewer #OverlayViewer-flip-y {
-	background-image: url( "./flip-y.svg" );
+
+dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:hover::before,
+dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:checked::before {
+	background-color: var(--accent-color-related, #fff);
+}
+
+dialog#OverlayViewer #OverlayViewer-grayscale::before {
+    mask: url( "./grayscale.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./grayscale.svg" ) center / contain no-repeat;
+}
+dialog#OverlayViewer #OverlayViewer-flip-x::before {
+    mask: url( "./flip-x.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./flip-x.svg" ) center / contain no-repeat;
+}
+dialog#OverlayViewer #OverlayViewer-flip-y::before {
+    mask: url( "./flip-y.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./flip-y.svg" ) center / contain no-repeat;
 }
 
 dialog#OverlayViewer #OverlayViewer-scrl {
@@ -124,14 +147,11 @@ dialog#OverlayViewer #OverlayViewer-zoom-num {
 }
 
 dialog#OverlayViewer #OverlayViewer-close {
-	background-color: transparent;
 	font-weight: bold;
 	border-width : 0;
 	flex: 0 0 45px;
 }
 
-dialog#OverlayViewer #OverlayViewer-close:focus {
-	background-color: rgba( 255, 255, 255, 0.1 );
+#OverlayViewer-ctrl button#OverlayViewer-close:focus {
+	background-color: var(--accent-color-primary);
 }
-
-
