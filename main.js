@@ -601,6 +601,15 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	try{
 		mDirs = await mIndexedDbHash.loadDataAsync( "dirs" );
 		mDirOrder = getLocalStorage( "dir-order" );
+
+		const keys = Object.keys( mDirs );
+		if( keys.length !== mDirOrder.length ){
+			for( const key of keys ){
+				if( ! mDirOrder.includes( key ) ) mDirOrder.push( key )
+			}
+			setLocalStorage( "dir-order", keys );
+		}
+
 		await mImageTile.loadThumbsFromDbAsync();
 	} catch( e ){
 		console.error( e );
