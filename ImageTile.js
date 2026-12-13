@@ -136,7 +136,8 @@ export default class ImageTile extends EventTarget
 
 	async #workerPoolAsync( array, start_index, maxjobs, cb, signal )
 	{
-		let cur_idx = start_index;
+		let cur_idx       = start_index;
+		const rm_idx_list = [];
 
 		async function worker()
 		{
@@ -145,10 +146,14 @@ export default class ImageTile extends EventTarget
 				if( i >= array.length ) return;
 				
 				try{
-					await cb( array[i] );
+					if( ! await cb( array[i] ) ) rm_idx_list.push( i );
 				} catch( e ){
-					const fail = new Error( `Worker failed at index ${i}`, { obj: array[i], cause: e } );
+					const fail = new Error( `Worker failed at index ${i}`, { cause: e } );
 					fail.name = "ImageTileWorkerFailed";
+					fail.obj  = array[i];
+					
+					rm_idx_list.push( i );
+
 					throw fail;
 				}
 			}
@@ -157,6 +162,23 @@ export default class ImageTile extends EventTarget
 		const results = await Promise.allSettled(
 			Array.from( { length: Math.min( maxjobs, array.length ) }, () => worker() )
 		);
+
+		if( rm_idx_list.length ){
+			rm_idx_list.sort( ( a, b ) => a - b );
+
+			let write_pos = rm_idx_list[0], read_pos = write_pos + 1;
+
+			for( let rm_idx = 1; rm_idx < rm_idx_list.length; rm_idx++ ){
+				while( read_pos < rm_idx_list[rm_idx] ) array[write_pos++] = array[read_pos++];
+				read_pos++;
+			}
+
+			while( read_pos < array.length ){
+     		   array[write_pos++] = array[read_pos++];
+    		}
+
+			array.length = write_pos;
+		}
 
 		const errs = results.filter( ( r ) => { return r.status === "rejected" } );
 		if( errs.length ){
@@ -270,7 +292,7 @@ export default class ImageTile extends EventTarget
 				await this.#workerPoolAsync( pending, 0, 4, async ( image ) => {
 					await this.addWorkerPromise;
 
-					if( signal?.aborted || ( ! image.ready ) ) return;
+					if( signal?.aborted || ( ! image.ready ) ) return true;
 
 					const bitmap = await createImageBitmap( image.fileObj );
 					try{
@@ -348,6 +370,7 @@ export default class ImageTile extends EventTarget
 					} finally{
 						bitmap.close();
 					}
+					return true;
 				}, signal );
 
 				if( Object.keys( thumbdb ).length ){
@@ -356,7 +379,6 @@ export default class ImageTile extends EventTarget
 
 				await this.addWorkerPromise;
 			}
-		
 		} )().finally( () => {
 			this.thumbWorkerPromise = null;
 			this.thumbWorkerReady   = true;
@@ -420,7 +442,7 @@ export default class ImageTile extends EventTarget
 			this.#updateGalleryWidth();
 
 			await this.#workerPoolAsync( this.images, start_num_images, maxjobs, async ( image ) => {
-				if( signal?.aborted ) return;
+				if( signal?.aborted ) return true;
 
 				try{
 					image.ready    = false;
@@ -505,7 +527,7 @@ export default class ImageTile extends EventTarget
 									await this.idh.storeDataAsync( "thumbCache", chunk );
 								}
 
-								resolve();
+								resolve( true );
 							} catch( e ){
 								reject( new Error( "Failed to create blob for image", { cause: e } ) );
 							}
@@ -518,9 +540,6 @@ export default class ImageTile extends EventTarget
 						image.element.src = image.thumbUrl ?? image.url;
 					} );
 				} catch( e ){
-					const index = this.images.indexOf( image );
-					if( index !== -1 ) this.images.splice( index, 1 );
-
 					if( image.url )      URL.revokeObjectURL( image.url );
 					if( image.thumbUrl ) URL.revokeObjectURL( image.thumbUrl );
 					
