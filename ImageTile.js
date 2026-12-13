@@ -13,6 +13,8 @@ export default class ImageTile extends EventTarget
 		this.idh = idh;
 		this.galleryWidth = 0;
 
+		this.findImagesPromises = [];
+
 		this.addWorkerReady = true;
 		this.addWorkerPromise = null;
 
@@ -151,7 +153,7 @@ export default class ImageTile extends EventTarget
 					const fail = new Error( `Worker failed at index ${i}`, { cause: e } );
 					fail.name = "ImageTileWorkerFailed";
 					fail.obj  = array[i];
-					
+
 					rm_idx_list.push( i );
 
 					throw fail;
@@ -189,6 +191,8 @@ export default class ImageTile extends EventTarget
 			fail.name = "ImageTileWorkerPoolFailed";
 			throw fail;
 		}
+
+		return cur_idx - start_index;
 	}
 
 	async #findImageFilesAsync( array, dir_handle, gid, signal, path_prefix = "" ){
@@ -411,8 +415,26 @@ export default class ImageTile extends EventTarget
 		}
 	}
 
-    addImagesByDirHandle( dir_handle, gid, signal )
+    async addImagesByDirHandleAsync( dir_handle, gid, signal )
     {
+		const start_index = this.images.length;
+		{
+			const new_images = [];
+			const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
+
+			new_images.sort( ( a, b ) => {
+				return a.relativePath.localeCompare( b.relativePath, undefined, {
+					numeric: true,
+					sensitivity: "base"
+				} );
+			} );
+
+			this.groupInfo[gid] = {};
+			this.groupInfo[gid].entries = imgs_cnt;
+
+			this.images.push( ...new_images );
+		}
+
 		if( ! this.addWorkerReady ) return;
 
 		this.addWorkerReady   = false;
@@ -420,138 +442,123 @@ export default class ImageTile extends EventTarget
 			const maxjobs = Math.min( navigator.hardwareConcurrency || 4, 6 );
 			let thumbdb = {};
 			let cnt = 0;
-			const start_num_images = this.images.length;
-
-			{
-				const new_images = [];
-				const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
-
-				new_images.sort( ( a, b ) => {
-					return a.relativePath.localeCompare( b.relativePath, undefined, {
-						numeric: true,
-						sensitivity: "base"
-					} );
-				} );
-
-				this.groupInfo[gid] = {};
-				this.groupInfo[gid].entries = imgs_cnt;
-
-				this.images.push( ...new_images );
-			}
+			let images_index = start_index;
 
 			this.#updateGalleryWidth();
 
-			await this.#workerPoolAsync( this.images, start_num_images, maxjobs, async ( image ) => {
-				if( signal?.aborted ) return true;
+			while( images_index < this.images.length ){
+				images_index += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
+					if( signal?.aborted ) return true;
 
-				try{
-					image.ready    = false;
-					image.fileObj  = await image.fileHandle.getFile();
-					image.url      = URL.createObjectURL( image.fileObj );
-					image.thumbKey = JSON.stringify({
-						dirName : dir_handle.name,
-						fileName: image.fileObj.name,
-						size    : image.fileObj.size,
-						lastMod : image.fileObj.lastModified
-					});
+					try{
+						image.ready    = false;
+						image.fileObj  = await image.fileHandle.getFile();
+						image.url      = URL.createObjectURL( image.fileObj );
+						image.thumbKey = JSON.stringify({
+							dirName : dir_handle.name,
+							fileName: image.fileObj.name,
+							size    : image.fileObj.size,
+							lastMod : image.fileObj.lastModified
+						});
 
-					if( this.thumbCache[image.thumbKey] ){
-						this.thumbCache[image.thumbKey].use = true;
-						if( this.thumbCache[image.thumbKey].data.blob ){
-							image.thumbUrl = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
-						} else{
-							image.thumbUrl = image.url;
-						}
-					}
-
-					image.element          = document.createElement( "img" );
-					image.element.alt      = "";
-					image.element.decoding = "async";
-					image.element.dataset.groupId = gid;
-					image.element.dataset.index   = start_num_images + cnt++;
-					image.element.style.contentVisibility = "auto";
-
-					image.element.height = this.baseHeight;
-
-					//逆参照用
-					image.element.imageTileObj = image;
-
-					this.rootElement.dispatchEvent( new CustomEvent( "it_preloadimage", {
-						detail: {
-							image: image,
-							dir: dir_handle,
-							file: image.fileObj,
-							groupInfo: this.groupInfo[image.groupId],
-							count: cnt
-						}
-					} ) );
-					
-					return await new Promise( ( resolve, reject ) => {
-						image.element.addEventListener( "load", async () => {
-							try{
-								image.realWidth  = image.element.naturalWidth;
-								image.realHeight = image.element.naturalHeight;
-
-								if( ! image.thumbUrl ){
-									const blob = await this.#createThumbnailBlobAsync( image );
-									thumbdb[image.thumbKey] = {
-										done: false,
-										blob: blob
-									};
-									this.thumbCache[image.thumbKey] = {
-										use: true,
-										data: thumbdb[image.thumbKey]
-									};
-									if( blob ){
-										image.thumbUrl = URL.createObjectURL( blob );
-										image.element.src = image.thumbUrl;
-									}
-								}
-
-								image.ready = true;
-
-								this.rootElement.dispatchEvent( new CustomEvent( "it_loadimage", {
-									detail: {
-										image: image,
-										dir: dir_handle,
-										file: image.fileObj,
-										groupInfo: this.groupInfo[image.groupId],
-										count: cnt
-									}
-								} ) );
-								this.#displayImagesAsync();
-
-								if( Object.keys( thumbdb ).length >= 10 ){
-									const chunk = thumbdb;
-									thumbdb = {};
-									await this.idh.storeDataAsync( "thumbCache", chunk );
-								}
-
-								resolve( true );
-							} catch( e ){
-								reject( new Error( "Failed to create blob for image", { cause: e } ) );
+						if( this.thumbCache[image.thumbKey] ){
+							this.thumbCache[image.thumbKey].use = true;
+							if( this.thumbCache[image.thumbKey].data.blob ){
+								image.thumbUrl = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
+							} else{
+								image.thumbUrl = image.url;
 							}
-						}, { once: true } );
+						}
 
-						image.element.addEventListener( "error", () => {
-							reject( new Error ( "Failed to load image" ) );
-						}, { once: true } );
+						image.element          = document.createElement( "img" );
+						image.element.alt      = "";
+						image.element.decoding = "async";
+						image.element.dataset.groupId = gid;
+						image.element.dataset.index   = images_index + cnt++;
+						image.element.style.contentVisibility = "auto";
+
+						image.element.height = this.baseHeight;
+
+						//逆参照用
+						image.element.imageTileObj = image;
+
+						this.rootElement.dispatchEvent( new CustomEvent( "it_preloadimage", {
+							detail: {
+								image: image,
+								dir: dir_handle,
+								file: image.fileObj,
+								groupInfo: this.groupInfo[image.groupId],
+								count: cnt
+							}
+						} ) );
 						
-						image.element.src = image.thumbUrl ?? image.url;
-					} );
-				} catch( e ){
-					if( image.url )      URL.revokeObjectURL( image.url );
-					if( image.thumbUrl ) URL.revokeObjectURL( image.thumbUrl );
-					
-					let err = e;
-					if( ! ( err instanceof Error ) ){
-						err = new Error( "Image processing failed", { cause: e } );
-					}
-					err.image = image;
+						return await new Promise( ( resolve, reject ) => {
+							image.element.addEventListener( "load", async () => {
+								try{
+									image.realWidth  = image.element.naturalWidth;
+									image.realHeight = image.element.naturalHeight;
 
-					throw err;
-				}
-			}, signal );
+									if( ! image.thumbUrl ){
+										const blob = await this.#createThumbnailBlobAsync( image );
+										thumbdb[image.thumbKey] = {
+											done: false,
+											blob: blob
+										};
+										this.thumbCache[image.thumbKey] = {
+											use: true,
+											data: thumbdb[image.thumbKey]
+										};
+										if( blob ){
+											image.thumbUrl = URL.createObjectURL( blob );
+											image.element.src = image.thumbUrl;
+										}
+									}
+
+									image.ready = true;
+
+									this.rootElement.dispatchEvent( new CustomEvent( "it_loadimage", {
+										detail: {
+											image: image,
+											dir: dir_handle,
+											file: image.fileObj,
+											groupInfo: this.groupInfo[image.groupId],
+											count: cnt
+										}
+									} ) );
+									this.#displayImagesAsync();
+
+									if( Object.keys( thumbdb ).length >= 10 ){
+										const chunk = thumbdb;
+										thumbdb = {};
+										await this.idh.storeDataAsync( "thumbCache", chunk );
+									}
+
+									resolve( true );
+								} catch( e ){
+									reject( new Error( "Failed to create blob for image", { cause: e } ) );
+								}
+							}, { once: true } );
+
+							image.element.addEventListener( "error", () => {
+								reject( new Error ( "Failed to load image" ) );
+							}, { once: true } );
+							
+							image.element.src = image.thumbUrl ?? image.url;
+						} );
+					} catch( e ){
+						if( image.url )      URL.revokeObjectURL( image.url );
+						if( image.thumbUrl ) URL.revokeObjectURL( image.thumbUrl );
+						
+						let err = e;
+						if( ! ( err instanceof Error ) ){
+							err = new Error( "Image processing failed", { cause: e } );
+						}
+						err.image = image;
+
+						throw err;
+					}
+				}, signal );
+			}
 
 			if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
 			

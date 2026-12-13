@@ -342,7 +342,7 @@ function add_image_wrapper( dir_handle, id )
 
 				const dir = mAddImageState.queue.shift();
 
-				mImageTile.addImagesByDirHandle( dir[0], dir[1], mAddImageState.abortCtrl.signal );
+				await mImageTile.addImagesByDirHandleAsync( dir[0], dir[1], mAddImageState.abortCtrl.signal );
 				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
 
 				await mImageTile.waitForParseImages().catch( ( e ) => {
