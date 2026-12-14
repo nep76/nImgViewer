@@ -340,9 +340,12 @@ function add_image_wrapper( dir_handle, id )
 			while( ! mAddImageState.abortCtrl.signal.aborted ){
 				if( ! mAddImageState.queue.length ) break;
 
-				const dir = mAddImageState.queue.shift();
+				let dirs = [], dir;
+				while( ( dir = mAddImageState.queue.shift() ) ){
+					dirs.push( dir );
+				}
 
-				await mImageTile.addImagesByDirHandleAsync( dir[0], dir[1], mAddImageState.abortCtrl.signal );
+				await mImageTile.addImagesByDirHandlesAsync( dirs, mAddImageState.abortCtrl.signal );
 				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
 			}
 			
