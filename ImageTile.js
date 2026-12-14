@@ -472,7 +472,6 @@ export default class ImageTile extends EventTarget
 			let images_index = start_index;
 			const cnt = {};
 
-			let imgcnt;
 			while( ! signal.aborted && images_index < this.images.length ){
 				console.log( "WORKER START", {
 					gid,
@@ -480,7 +479,7 @@ export default class ImageTile extends EventTarget
 					images_index,
 					length: this.images.length
 				} );
-				imgcnt += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
+				images_index += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
 					if( this.groupInfo[image.groupId].signal?.aborted ) return true;
 
 					try{
@@ -594,11 +593,9 @@ export default class ImageTile extends EventTarget
 				} );
 			}
 			console.log( "WORKER POOL END", {
-				curcnt: imgcnt,
 				before: images_index,
 				length: this.images.length
 			} );
-			images_index += imgcnt;
 			if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
 			
 			this.#tiling_finish();
