@@ -143,8 +143,12 @@ export default class ImageTile extends EventTarget
 		async function worker()
 		{
 			while( ! signal?.aborted ){
-				const i = cur_idx++;
-				if( i >= array.length ) return;
+				const i = cur_idx;
+				if( i >= array.length ){
+					console.log( "WORKER END", { i, length: array.length } );
+					return;
+				}
+				cur_idx++;
 				
 				try{
 					if( ! await cb( array[i], signal ) ) rm_idx_list.push( i );
@@ -422,6 +426,7 @@ export default class ImageTile extends EventTarget
     async addImagesByDirHandleAsync( dir_handle, gid, signal )
     {
 		const start_index = this.images.length;
+		console.log( "DIR START", gid, this.images.length );
 		{
 			const new_images = [];
 			const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
@@ -432,6 +437,7 @@ export default class ImageTile extends EventTarget
 					sensitivity: "base"
 				} );
 			} );
+			console.log( "DIR FOUND", gid, imgs_cnt, new_images.length );
 
 			this.groupInfo[gid] = {};
 			this.groupInfo[gid].dirHandle = dir_handle;
@@ -448,6 +454,11 @@ export default class ImageTile extends EventTarget
 					images: new_images
 				}
 			} ) );
+			console.log( "DIR PUSH", gid, {
+				added: new_images.length,
+				total: this.images.length,
+				start_index
+			} );
 		}
 		
 		// 以下はsignal以外の引数は参照しないこと
@@ -461,8 +472,15 @@ export default class ImageTile extends EventTarget
 			let images_index = start_index;
 			const cnt = {};
 
+			let imgcnt;
 			while( ! signal.aborted && images_index < this.images.length ){
-				images_index += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
+				console.log( "WORKER START", {
+					gid,
+					start_index,
+					images_index,
+					length: this.images.length
+				} );
+				imgcnt += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
 					if( this.groupInfo[image.groupId].signal?.aborted ) return true;
 
 					try{
@@ -575,7 +593,12 @@ export default class ImageTile extends EventTarget
 					}
 				} );
 			}
-
+			console.log( "WORKER POOL END", {
+				curcnt: imgcnt,
+				before: images_index,
+				length: this.images.length
+			} );
+			images_index += imgcnt;
 			if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
 			
 			this.#tiling_finish();
