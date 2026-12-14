@@ -13,12 +13,7 @@ export default class ImageTile extends EventTarget
 		this.idh = idh;
 		this.galleryWidth = 0;
 
-		this.findImagesPromises = [];
-
-		this.addWorkerReady = true;
 		this.addWorkerPromise = null;
-
-		this.thumbWorkerReady = true;
 		this.thumbWorkerPromise = null;
 
 		this.baseHeight = 220;
@@ -93,6 +88,8 @@ export default class ImageTile extends EventTarget
     		const zoom_ratio = this.galleryWidth / ctx.totalLineWidth;
 
     		for( let i = 0; i < image_cnt; i++ ){
+				if( ! this.images[ctx.lineStart + i] ) break;
+
     			this.images[ctx.lineStart + i].element.width  = ( this.images[ctx.lineStart + i].realWidth * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     			this.images[ctx.lineStart + i].element.height = ( this.images[ctx.lineStart + i].realHeight * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     		}
@@ -111,6 +108,8 @@ export default class ImageTile extends EventTarget
 	#tiling_finish( ctx = this )
 	{
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
+			if( ! this.images[i] ) break;
+
     		this.images[i].element.width  = this.images[i].realWidth * ( this.baseHeight / this.images[i].realHeight );
     		this.images[i].element.height = this.baseHeight;
 		}
@@ -148,7 +147,7 @@ export default class ImageTile extends EventTarget
 				if( i >= array.length ) return;
 				
 				try{
-					if( ! await cb( array[i] ) ) rm_idx_list.push( i );
+					if( ! await cb( array[i], signal ) ) rm_idx_list.push( i );
 				} catch( e ){
 					const fail = new Error( `Worker failed at index ${i}`, { cause: e } );
 					fail.name = "ImageTileWorkerFailed";
@@ -271,9 +270,8 @@ export default class ImageTile extends EventTarget
 
 	createThumbnails( signal )
 	{
-		if( ! this.thumbWorkerReady ) return;
+		if( this.thumbWorkerPromise ) return;
 
-		this.thumbWorkerReady   = false;
 		this.thumbWorkerPromise = ( async () => {
 			let thumbdb = {};
 
@@ -289,14 +287,15 @@ export default class ImageTile extends EventTarget
 						pending.push( this.images[i] );
 					}
 				}
+
 				if( ! pending.length ) break;
 
 				await ImageTile.#sleep( 100 );
 				
-				await this.#workerPoolAsync( pending, 0, 4, async ( image ) => {
+				await this.#workerPoolAsync( pending, 0, 4, async ( image, sig ) => {
 					await this.addWorkerPromise;
 
-					if( signal?.aborted || ( ! image.ready ) ) return true;
+					if( sig?.aborted || ( ! image.ready ) ) return true;
 
 					const bitmap = await createImageBitmap( image.fileObj );
 					try{
@@ -385,7 +384,6 @@ export default class ImageTile extends EventTarget
 			}
 		} )().finally( () => {
 			this.thumbWorkerPromise = null;
-			this.thumbWorkerReady   = true;
 		} );
 	}
 
@@ -393,7 +391,10 @@ export default class ImageTile extends EventTarget
 	{
 		if( ! this.displayReady ) return;
 
+		const recalc      = cnt === 0;
 		this.displayReady = false;
+
+		this.#updateGalleryWidth();
 
 		try{
 			while( this.images[this.displayIndex]?.ready ){
@@ -404,6 +405,7 @@ export default class ImageTile extends EventTarget
 
 				this.displayIndex++;
 
+				if( ++cnt % 10  === 0 ) await this.reCalcTilingAsync();
 				if( ++cnt % 100 === 0 ) await new Promise( requestAnimationFrame );
 			}
 		} finally{
@@ -412,6 +414,8 @@ export default class ImageTile extends EventTarget
 			if( this.images[this.displayIndex]?.ready ){
 				this.#displayImagesAsync( cnt );
 			}
+
+			if( recalc ) await this.reCalcTilingAsync();
 		}
 	}
 
@@ -430,33 +434,43 @@ export default class ImageTile extends EventTarget
 			} );
 
 			this.groupInfo[gid] = {};
-			this.groupInfo[gid].entries = imgs_cnt;
+			this.groupInfo[gid].dirHandle = dir_handle;
+			this.groupInfo[gid].entries   = imgs_cnt;
+			this.groupInfo[gid].signal    = signal;
 
 			this.images.push( ...new_images );
+			
+			this.rootElement.dispatchEvent( new CustomEvent( "it_findimages", {
+				detail: {
+					dirHandle: dir_handle,
+					groupId: gid,
+					imageCount: imgs_cnt,
+					images: new_images
+				}
+			} ) );
 		}
+		
+		// 以下はsignal以外の引数は参照しないこと
+		// クロージャなので全然違う値になる
+		if( this.addWorkerPromise ) return;
 
-		if( ! this.addWorkerReady ) return;
-
-		this.addWorkerReady   = false;
+		// 最初に開始されたPromiseが、処理中に後から追加されたディレクトリも含めてまとめて処理
 		this.addWorkerPromise = ( async () => {
 			const maxjobs = Math.min( navigator.hardwareConcurrency || 4, 6 );
 			let thumbdb = {};
-			let cnt = 0;
 			let images_index = start_index;
+			const cnt = {};
 
-			this.#updateGalleryWidth();
-
-			while( images_index < this.images.length ){
+			while( ! signal.aborted && images_index < this.images.length ){
 				images_index += await this.#workerPoolAsync( this.images, images_index, maxjobs, async ( image ) => {
-					if( signal?.aborted ) return true;
+					if( this.groupInfo[image.groupId].signal?.aborted ) return true;
 
 					try{
 						image.ready    = false;
 						image.fileObj  = await image.fileHandle.getFile();
 						image.url      = URL.createObjectURL( image.fileObj );
 						image.thumbKey = JSON.stringify({
-							dirName : dir_handle.name,
-							fileName: image.fileObj.name,
+							path    : image.relativePath,
 							size    : image.fileObj.size,
 							lastMod : image.fileObj.lastModified
 						});
@@ -470,11 +484,13 @@ export default class ImageTile extends EventTarget
 							}
 						}
 
+						cnt[image.groupId] = ( cnt[image.groupId] ?? 0 ) + 1;
+
 						image.element          = document.createElement( "img" );
 						image.element.alt      = "";
 						image.element.decoding = "async";
-						image.element.dataset.groupId = gid;
-						image.element.dataset.index   = images_index + cnt++;
+						image.element.dataset.groupId = image.groupId;
+						image.element.dataset.index   = images_index + cnt[image.groupId];
 						image.element.style.contentVisibility = "auto";
 
 						image.element.height = this.baseHeight;
@@ -485,10 +501,10 @@ export default class ImageTile extends EventTarget
 						this.rootElement.dispatchEvent( new CustomEvent( "it_preloadimage", {
 							detail: {
 								image: image,
-								dir: dir_handle,
+								dir: this.groupInfo[image.groupId].dirHandle,
 								file: image.fileObj,
 								groupInfo: this.groupInfo[image.groupId],
-								count: cnt
+								count: cnt[image.groupId]
 							}
 						} ) );
 						
@@ -519,7 +535,7 @@ export default class ImageTile extends EventTarget
 									this.rootElement.dispatchEvent( new CustomEvent( "it_loadimage", {
 										detail: {
 											image: image,
-											dir: dir_handle,
+											dir: this.groupInfo[image.groupId].dirHandle,
 											file: image.fileObj,
 											groupInfo: this.groupInfo[image.groupId],
 											count: cnt
@@ -557,7 +573,7 @@ export default class ImageTile extends EventTarget
 
 						throw err;
 					}
-				}, signal );
+				} );
 			}
 
 			if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
@@ -567,14 +583,15 @@ export default class ImageTile extends EventTarget
 			this.#displayImagesAsync();
 
 			this.addWorkerPromise = null;
-			this.addWorkerReady   = true;
 		} );
+
+		this.rootElement.dispatchEvent( new CustomEvent( "it_addedimages" ) );
     }
 
 	async cleanupThumbnailsAsync()
 	{
 		const trash = [];
-
+		
 		for( const key of Object.keys( this.thumbCache ) ){
 			if( ! this.thumbCache[key].use ) trash.push( key );
 		}

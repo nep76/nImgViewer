@@ -13,8 +13,7 @@ const mNotification  = new ToastNotification();
 const mAddImageState = {
 	abortCtrl    : null,
 	queue        : [],
-	runHandlers  : 0,
-	lastPromise: null
+	runHandlers  : 0
 };
 
 const mThumbState = {
@@ -320,11 +319,15 @@ function apply_theme( theme )
 
 function add_image_wrapper( dir_handle, id )
 {
-	if( dir_handle && ( ! mAddImageState.abortCtrl?.signal.aborted ) ){
+	if( dir_handle ){
 		mAddImageState.queue.push( [ dir_handle, id ] );
 	}
+	console.log( "ADD DIR");
+	
+	if( mAddImageState.lastPromise ) return mAddImageState.lastPromise;
 
-	if( mAddImageState.abortCtrl ) return mAddImageState.lastPromise;
+	console.log( "START PROMISE" );
+
 	mAddImageState.abortCtrl   = new AbortController();
 	mAddImageState.lastPromise = ( async () => {
 		try{
@@ -344,15 +347,18 @@ function add_image_wrapper( dir_handle, id )
 
 				await mImageTile.addImagesByDirHandleAsync( dir[0], dir[1], mAddImageState.abortCtrl.signal );
 				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
-
-				await mImageTile.waitForParseImages().catch( ( e ) => {
-					if( e instanceof AggregateError ){
-						console.error( e.errors );
-					}
-				} );
 			}
+			mAddImageState.queue.length = 0;
+
+			/*await mImageTile.waitForParseImages().catch( ( e ) => {
+				if( e instanceof AggregateError ){
+					console.error( e.errors );
+				}
+			} );*/
+		} catch( e ){
+			console.error( e );
 		} finally{
-			mAddImageState.abortCtrl   = null;
+			console.log( "CLEAR PROMISE");
 			mAddImageState.lastPromise = null;
 		}
 	} )();
@@ -413,7 +419,7 @@ document.getElementById( "add" ).addEventListener( "click", async ( e ) =>
 		}
 	}
 
-	await add_image_wrapper( dir, id );
+	add_image_wrapper( dir, id );
 
 	update_status();
 } );
@@ -481,7 +487,7 @@ document.getElementById( "rebuild-ok" ).addEventListener( "click", async () => {
 		let reorder = false;
 		for( const key of mDirOrder ){
 			if( ! ( key in accpeted_dir_handle ) ) continue;
-			await add_image_wrapper( accpeted_dir_handle[key].dirHandle, key );
+			add_image_wrapper( accpeted_dir_handle[key].dirHandle, key );
 			update_status();
 			reorder = true;
 		}
@@ -496,6 +502,9 @@ document.getElementById( "rebuild-ok" ).addEventListener( "click", async () => {
 			desc.textContent = `あと ${cnt_denied} フォルダに対して許可が必要です。`;
 			document.getElementById( "rebuild-modal" ).showModal();
 		} else{
+			await mAddImageState.lastPromise;
+			await mImageTile.waitForParseImages();
+			await mImageTile.waitForCreateThumbnails();
 			mImageTile.cleanupThumbnailsAsync();
 		}
 	}
@@ -545,8 +554,6 @@ document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
 	cancel_button.disabled = true;
 
 	try{
-		if( mAddImageState.lastPromise ) await mAddImageState.lastPromise;
-
 		mDirOrder = mDraftOrder;
 		setLocalStorage( "dir-order", mDirOrder );
 		mImageTile.reorderGroups( mDirOrder );
@@ -588,6 +595,10 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		} );
 	} );
 	
+	mImageTile.addEventListener( "it_findimages", () => {
+		update_status();
+	} );
+
 	mImageTile.addEventListener( "it_preloadimage", ( e ) => {
 		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.file.name}` );
 	} );
@@ -597,25 +608,6 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	document.body.appendChild( mOverlayViewer.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
 	document.querySelector( "main" ).appendChild( mImageTile.getRootElement() );
-
-	try{
-		mDirs = await mIndexedDbHash.loadDataAsync( "dirs" );
-		mDirOrder = getLocalStorage( "dir-order" );
-
-		const keys = Object.keys( mDirs );
-		if( keys.length !== mDirOrder.length ){
-			for( const key of keys ){
-				if( ! mDirOrder.includes( key ) ) mDirOrder.push( key )
-			}
-			setLocalStorage( "dir-order", keys );
-		}
-
-		await mImageTile.loadThumbsFromDbAsync();
-	} catch( e ){
-		console.error( e );
-		mNotification.show( "ギャラリーの読み込みに失敗しました。", true );
-		return;
-	}
 
 	const observer = new ResizeObserver( ( () => {
 		let prev_width = null;
@@ -637,6 +629,25 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	} )() );
 
 	observer.observe( mImageTile.getRootElement() );
+	
+	try{
+		mDirs = await mIndexedDbHash.loadDataAsync( "dirs" );
+		mDirOrder = getLocalStorage( "dir-order" );
+
+		const keys = Object.keys( mDirs );
+		if( keys.length !== mDirOrder.length ){
+			for( const key of keys ){
+				if( ! mDirOrder.includes( key ) ) mDirOrder.push( key )
+			}
+			setLocalStorage( "dir-order", keys );
+		}
+
+		await mImageTile.loadThumbsFromDbAsync();
+	} catch( e ){
+		console.error( e );
+		mNotification.show( "ギャラリーの読み込みに失敗しました。", true );
+		return;
+	}
 
 	if( ! getLocalStorage( "policy-ok" ) && ! Object.keys( mDirs ).length ){
 		document.getElementById( "policy-modal" ).showModal();
@@ -645,7 +656,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	for( const key of mDirOrder ){
 		const perm = await mDirs[key].dirHandle.queryPermission( { mode: "read" } );
 		if( perm === "granted" ){
-			await add_image_wrapper( mDirs[key].dirHandle, key );
+			add_image_wrapper( mDirs[key].dirHandle, key );
 		} else{
 			mDeniedDirHandle[key] = mDirs[key];
 		}
@@ -655,6 +666,9 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		document.getElementById( "rebuild-modal" ).showModal();
 	} else{
 		update_status();
+		await mAddImageState.lastPromise;
+		await mImageTile.waitForParseImages();
+		await mImageTile.waitForCreateThumbnails();
 		mImageTile.cleanupThumbnailsAsync();
 	}
 	
