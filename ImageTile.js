@@ -88,8 +88,6 @@ export default class ImageTile extends EventTarget
     		const zoom_ratio = this.galleryWidth / ctx.totalLineWidth;
 
     		for( let i = 0; i < image_cnt; i++ ){
-				if( ! this.images[ctx.lineStart + i] ) break;
-
     			this.images[ctx.lineStart + i].element.width  = ( this.images[ctx.lineStart + i].realWidth * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     			this.images[ctx.lineStart + i].element.height = ( this.images[ctx.lineStart + i].realHeight * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     		}
