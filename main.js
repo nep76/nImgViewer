@@ -322,11 +322,8 @@ function add_image_wrapper( dir_handle, id )
 	if( dir_handle ){
 		mAddImageState.queue.push( [ dir_handle, id ] );
 	}
-	console.log( "ADD DIR");
 	
 	if( mAddImageState.lastPromise ) return mAddImageState.lastPromise;
-
-	console.log( "START PROMISE" );
 
 	mAddImageState.abortCtrl   = new AbortController();
 	mAddImageState.lastPromise = ( async () => {
@@ -348,8 +345,7 @@ function add_image_wrapper( dir_handle, id )
 				await mImageTile.addImagesByDirHandleAsync( dir[0], dir[1], mAddImageState.abortCtrl.signal );
 				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
 			}
-			mAddImageState.queue.length = 0;
-
+			
 			/*await mImageTile.waitForParseImages().catch( ( e ) => {
 				if( e instanceof AggregateError ){
 					console.error( e.errors );
@@ -358,7 +354,7 @@ function add_image_wrapper( dir_handle, id )
 		} catch( e ){
 			console.error( e );
 		} finally{
-			console.log( "CLEAR PROMISE");
+			mAddImageState.queue.length = 0;
 			mAddImageState.lastPromise = null;
 		}
 	} )();
