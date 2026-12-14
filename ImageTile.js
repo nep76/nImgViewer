@@ -106,8 +106,6 @@ export default class ImageTile extends EventTarget
 	#tiling_finish( ctx = this )
 	{
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
-			if( ! this.images[i] ) break;
-
     		this.images[i].element.width  = this.images[i].realWidth * ( this.baseHeight / this.images[i].realHeight );
     		this.images[i].element.height = this.baseHeight;
 		}
