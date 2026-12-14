@@ -88,6 +88,8 @@ export default class ImageTile extends EventTarget
     		const zoom_ratio = this.galleryWidth / ctx.totalLineWidth;
 
     		for( let i = 0; i < image_cnt; i++ ){
+				if( ! this.images[ctx.lineStart + i] ) break;
+
     			this.images[ctx.lineStart + i].element.width  = ( this.images[ctx.lineStart + i].realWidth * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     			this.images[ctx.lineStart + i].element.height = ( this.images[ctx.lineStart + i].realHeight * ctx.imgsRatio[i] * zoom_ratio ) - 2;
     		}
@@ -106,6 +108,8 @@ export default class ImageTile extends EventTarget
 	#tiling_finish( ctx = this )
 	{
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
+			if( ! this.images[i] ) break;
+
     		this.images[i].element.width  = this.images[i].realWidth * ( this.baseHeight / this.images[i].realHeight );
     		this.images[i].element.height = this.baseHeight;
 		}
@@ -387,7 +391,7 @@ export default class ImageTile extends EventTarget
 	{
 		if( ! this.displayReady ) return;
 
-		const recalc      = cnt === 0;
+		//const recalc      = cnt === 0;
 		this.displayReady = false;
 
 		this.#updateGalleryWidth();
@@ -401,7 +405,7 @@ export default class ImageTile extends EventTarget
 
 				this.displayIndex++;
 
-				if( ++cnt % 10  === 0 ) await this.reCalcTilingAsync();
+				//if( ++cnt % 10  === 0 ) await this.reCalcTilingAsync();
 				if( ++cnt % 100 === 0 ) await new Promise( requestAnimationFrame );
 			}
 		} finally{
@@ -411,7 +415,7 @@ export default class ImageTile extends EventTarget
 				this.#displayImagesAsync( cnt );
 			}
 
-			if( recalc ) await this.reCalcTilingAsync();
+			//if( recalc ) await this.reCalcTilingAsync();
 		}
 	}
 
