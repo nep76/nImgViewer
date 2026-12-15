@@ -117,6 +117,26 @@ export default class IndexedDbHash extends EventTarget {
 		}
 	}
 
+	async removeStoreAsync( key )
+	{
+		const db = await this.#open_db();
+		
+		try{
+			await new Promise( ( resolve, reject ) => {
+				const tx    = db.transaction( key, "readwrite" );
+				const store = tx.objectStore( key );
+
+				store.clear();
+
+				tx.oncomplete = resolve;
+			  	tx.onerror = () => reject( tx.error );
+			  	tx.onabort = tx.onerror;
+			} );
+		} finally{
+			db.close();
+		}
+	}
+
 	async clearDbAsync()
 	{
 		const db = await this.#open_db();

@@ -33,6 +33,8 @@ let mDirOrder = [];
 let mDraftOrder = [];
 let mDragSrcGid = null;
 
+let mRestoreScroll = true;
+
 function setLocalStorage( id, data )
 {
 	try{
@@ -41,7 +43,11 @@ function setLocalStorage( id, data )
 				localStorage.setItem( id, ( parseInt( data, 10 ) || 0 ) % 3 );
 				break;
 			case "policy-ok":
+			case "clear-db":
 				localStorage.setItem( id, data ? 1 : 0 );
+				break;
+			case "scroll-pos":
+				localStorage.setItem( id, parseInt( data, 10 ) || 0 );
 				break;
 			case "dir-order":
 				if( Array.isArray( data ) ){
@@ -66,8 +72,10 @@ function getLocalStorage( id )
 
 	switch( id ){
 		case "theme":
+		case "scroll-pos":
 			return parseInt( v, 10 ) || 0;
 		case "policy-ok":
+		case "clear-db":
 			return v === "1";
 		case "dir-order":
 			if( v ){
@@ -365,6 +373,11 @@ function add_image_wrapper( dir_handle, id )
 	return mAddImageState.lastPromise;
 }
 
+window.addEventListener( "scrollend", () => {
+	mRestoreScroll = false;
+	setLocalStorage( "scroll-pos", window.scrollY );
+} );
+
 document.getElementById( "app-name" ).addEventListener( "click", () => {
 	document.getElementById( "policy-modal" ).showModal();
 } );
@@ -465,6 +478,12 @@ document.getElementById( "delete-ok" ).addEventListener( "click", async ( e ) =>
 	}
 
 	document.getElementById( "delete-modal" ).close();
+} );
+
+document.getElementById( "delete-reset" ).addEventListener( "click", async () => {
+	setLocalStorage( "clear-db", true );
+	document.getElementById( "delete-modal" ).close();
+	mNotification.show( "データベースを再構築します。このままページをリロードしてください。", true );
 } );
 
 document.getElementById( "rebuild-ok" ).addEventListener( "click", async () => {
@@ -575,6 +594,20 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	mIndexedDbHash.addEventListener( "idh_upgrade", () => {
 		mNotification.show( "ギャラリーが初期化されました。", true );
 	} );
+
+	if( getLocalStorage( "clear-db" ) ){
+		setLocalStorage( "clear-db", false );
+		mImageTile.clearThumbnailsAsync();
+	}
+
+	const scroll_y = getLocalStorage( "scroll-pos" );
+	const restore_position = setInterval( () => {
+		if( ! mRestoreScroll || document.documentElement.scrollHeight >= scroll_y + document.documentElement.clientHeight ){
+			if( mRestoreScroll ) window.scrollTo( window.scrollX, scroll_y );
+			mRestoreScroll = false;
+			clearInterval( restore_position );
+		}
+	}, 100 );
 	
 	mImageTile.addEventListener( "click", ( e ) => {
 		const img = e.target.closest( "img" );
@@ -618,6 +651,8 @@ document.addEventListener( "DOMContentLoaded", async () => {
 					e.contentRect.width === prev_width       ||
 					mReCalcState.pending
 				) break;
+
+				setLocalStorage( "scroll-pos", window.scrollY );
 
 				prev_width = e.contentRect.width;
 				resize_tiling();

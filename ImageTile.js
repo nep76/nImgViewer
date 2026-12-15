@@ -223,15 +223,6 @@ export default class ImageTile extends EventTarget
 					lastMod : image.fileObj.lastModified
 				});
 
-				if( this.thumbCache[image.thumbKey] ){
-					this.thumbCache[image.thumbKey].use = true;
-					if( this.thumbCache[image.thumbKey].data.blob ){
-						image.thumbUrl = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
-					} else{
-						image.thumbUrl = image.url;
-					}
-				}
-
 				cnt[image.groupId] = ( cnt[image.groupId] ?? 0 ) + 1;
 
 				image.element          = document.createElement( "img" );
@@ -240,7 +231,22 @@ export default class ImageTile extends EventTarget
 				image.element.dataset.groupId = image.groupId;
 				image.element.style.contentVisibility = "auto";
 
-				image.element.height = this.baseHeight;
+				if( this.thumbCache[image.thumbKey] ){
+					this.thumbCache[image.thumbKey].use = true;
+					
+					if( this.thumbCache[image.thumbKey].data.blob ){
+						image.thumbUrl = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
+						
+						if( this.thumbCache[image.thumbKey].data.width && this.thumbCache[image.thumbKey].data.height ){
+							image.realWidth  = this.thumbCache[image.thumbKey].data.width;
+							image.realHeight = this.thumbCache[image.thumbKey].data.height;
+							image.ready      = true;
+						}
+					} else{
+						image.thumbUrl = image.url;
+					}
+				}
+				image.element.height ??= this.baseHeight;
 
 				//逆参照用
 				image.element.imageTileObj = image;
@@ -262,10 +268,13 @@ export default class ImageTile extends EventTarget
 							image.realHeight = image.element.naturalHeight;
 
 							if( ! image.thumbUrl ){
-								const blob = await this.#createThumbnailBlobAsync( image );
+								const [ blob, width, height ] = await this.#createThumbnailBlobAsync( image );
+
 								thumbdb[image.thumbKey] = {
 									done: false,
-									blob: blob
+									blob: blob,
+									width: width,
+									height: height
 								};
 								this.thumbCache[image.thumbKey] = {
 									use: true,
@@ -285,7 +294,7 @@ export default class ImageTile extends EventTarget
 									dir: this.groupInfo[image.groupId].dirHandle,
 									file: image.fileObj,
 									groupInfo: this.groupInfo[image.groupId],
-									count: cnt
+									count: cnt[image.groupId]
 								}
 							} ) );
 							this.#displayImagesAsync();
@@ -293,6 +302,7 @@ export default class ImageTile extends EventTarget
 							if( Object.keys( thumbdb ).length >= 10 ){
 								const chunk = thumbdb;
 								thumbdb = {};
+								
 								await this.idh.storeDataAsync( "thumbCache", chunk );
 							}
 
@@ -320,7 +330,7 @@ export default class ImageTile extends EventTarget
 
 				throw err;
 			}
-		} );
+		} ).catch( ( e ) => { console.error( e ) } );
 		
 
 		if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
@@ -427,13 +437,8 @@ export default class ImageTile extends EventTarget
 				try{
 					if( ! await cb( array[i], signal ) ) rm_idx_list.push( i );
 				} catch( e ){
-					const fail = new Error( `Worker failed at index ${i}`, { cause: e } );
-					fail.name = "ImageTileWorkerFailed";
-					fail.obj  = array[i];
-
 					rm_idx_list.push( i );
-
-					throw fail;
+					throw e;
 				}
 			}
 		}
@@ -461,12 +466,7 @@ export default class ImageTile extends EventTarget
 
 		const errs = results.filter( ( r ) => { return r.status === "rejected" } );
 		if( errs.length ){
-			const fail = new AggregateError(
-				errs.map( ( r ) => { return r.reason; } ),
-				"Worker pool failed"
-			);
-			fail.name = "ImageTileWorkerPoolFailed";
-			throw fail;
+			throw new Error( "ImageTileWorkerPoolFailed", { cause: errs[0].reason } );
 		}
 
 		return cur_idx - start_index;
@@ -542,8 +542,9 @@ export default class ImageTile extends EventTarget
 				}, "image/png", 0.8 );
 			} );
 
-			return blob;
+			return [ blob, canvas.width, canvas.height ];
 		}
+		return [ null, image.element.naturalWidth, image.element.naturalHeight ];
 	}
 
 	createThumbnails( signal )
@@ -555,10 +556,12 @@ export default class ImageTile extends EventTarget
 
 			const t_base_height = this.baseHeight * 2;
 
-			await this.addWorkerPromise;
+			await this.waitForParseImages();
 
 			while( ! signal?.aborted ){
 				const pending = [];
+
+				await this.waitForParseImages();
 
 				for( let i = 0; i < this.images.length; i++ ){
 					if( this.images[i].thumbUrl !== this.images[i].url && ( ! this.thumbCache[this.images[i].thumbKey].data.done ) ){
@@ -571,7 +574,7 @@ export default class ImageTile extends EventTarget
 				await ImageTile.#sleep( 100 );
 				
 				await this.#workerPoolAsync( pending, 0, 4, async ( image, sig ) => {
-					await this.addWorkerPromise;
+					await this.waitForParseImages();
 
 					if( sig?.aborted || ( ! image.ready ) ) return true;
 
@@ -652,13 +655,11 @@ export default class ImageTile extends EventTarget
 						bitmap.close();
 					}
 					return true;
-				}, signal );
+				}, signal ).catch( ( e ) => { console.error( e ) } );
 
 				if( Object.keys( thumbdb ).length ){
 					await this.idh.storeDataAsync( "thumbCache", thumbdb );
 				}
-
-				await this.addWorkerPromise;
 			}
 		} )().finally( () => {
 			this.thumbWorkerPromise = null;
@@ -720,6 +721,11 @@ export default class ImageTile extends EventTarget
 		for( const key of trash ){
 			delete this.thumbCache[key];
 		}
+	}
+
+	async clearThumbnailsAsync()
+	{
+		await this.idh.removeStoreAsync( "thumbCache" );
 	}
 
 	waitForParseImages()
