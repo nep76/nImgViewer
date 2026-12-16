@@ -609,11 +609,17 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		}
 	}, 100 );
 	
-	mImageTile.addEventListener( "click", ( e ) => {
+	mImageTile.addEventListener( "click", async ( e ) => {
 		const img = e.target.closest( "img" );
 		if( ! img || ! mImageTile.getRootElement().contains( img ) ) return;
 
-		mOverlayViewer.setUrl( img.imageTileObj.url );
+		
+		if( ! img.imageTileObj.user.origUrl ){
+			await img.imageTileObj.getFileObjAsync();
+			img.imageTileObj.user.origUrl = URL.createObjectURL( img.imageTileObj.fileObj );
+		}
+
+		mOverlayViewer.setUrl( img.imageTileObj.user.origUrl );
 		mOverlayViewer.show();
 	} );
 
@@ -632,7 +638,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	} );
 
 	mImageTile.addEventListener( "it_preloadimage", ( e ) => {
-		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.file.name}` );
+		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.image.fileHandle.name}` );
 	} );
 
 	apply_theme( getLocalStorage( "theme" ) );

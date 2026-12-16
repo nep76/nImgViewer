@@ -215,13 +215,15 @@ export default class ImageTile extends EventTarget
 
 			try{
 				image.ready    = false;
-				image.fileObj  = await image.fileHandle.getFile();
-				image.url      = URL.createObjectURL( image.fileObj );
+				image.fileObj  = null;
+				image.url      = null;
 				image.thumbKey = JSON.stringify({
-					path    : image.relativePath,
-					size    : image.fileObj.size,
-					lastMod : image.fileObj.lastModified
+					path   : image.relativePath,
+					groupId: image.groupId
 				});
+				image.user     = {};
+
+				image.getFileObjAsync = async () => { if( ! image.fileObj ) image.fileObj = await image.fileHandle.getFile(); };
 
 				cnt[image.groupId] = ( cnt[image.groupId] ?? 0 ) + 1;
 
@@ -235,18 +237,22 @@ export default class ImageTile extends EventTarget
 					this.thumbCache[image.thumbKey].use = true;
 					
 					if( this.thumbCache[image.thumbKey].data.blob ){
-						image.thumbUrl = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
-						
+						image.url = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
+
 						if( this.thumbCache[image.thumbKey].data.width && this.thumbCache[image.thumbKey].data.height ){
 							image.realWidth  = this.thumbCache[image.thumbKey].data.width;
 							image.realHeight = this.thumbCache[image.thumbKey].data.height;
 							image.ready      = true;
 						}
-					} else{
-						image.thumbUrl = image.url;
 					}
 				}
-				image.element.height ??= this.baseHeight;
+				
+				if( ! image.url ){
+					await image.getFileObjAsync();
+					image.url = URL.createObjectURL( image.fileObj );
+				}
+
+				image.element.height = this.baseHeight;
 
 				//逆参照用
 				image.element.imageTileObj = image;
@@ -255,7 +261,6 @@ export default class ImageTile extends EventTarget
 					detail: {
 						image: image,
 						dir: this.groupInfo[image.groupId].dirHandle,
-						file: image.fileObj,
 						groupInfo: this.groupInfo[image.groupId],
 						count: cnt[image.groupId]
 					}
@@ -267,7 +272,7 @@ export default class ImageTile extends EventTarget
 							image.realWidth  = image.element.naturalWidth;
 							image.realHeight = image.element.naturalHeight;
 
-							if( ! image.thumbUrl ){
+							if( ! this.thumbCache[image.thumbKey] ){
 								const [ blob, width, height ] = await this.#createThumbnailBlobAsync( image );
 
 								thumbdb[image.thumbKey] = {
@@ -281,8 +286,8 @@ export default class ImageTile extends EventTarget
 									data: thumbdb[image.thumbKey]
 								};
 								if( blob ){
-									image.thumbUrl = URL.createObjectURL( blob );
-									image.element.src = image.thumbUrl;
+									image.url = URL.createObjectURL( blob );
+									image.element.src = image.url;
 								}
 							}
 
@@ -292,7 +297,6 @@ export default class ImageTile extends EventTarget
 								detail: {
 									image: image,
 									dir: this.groupInfo[image.groupId].dirHandle,
-									file: image.fileObj,
 									groupInfo: this.groupInfo[image.groupId],
 									count: cnt[image.groupId]
 								}
@@ -312,15 +316,14 @@ export default class ImageTile extends EventTarget
 						}
 					}, { once: true } );
 
-					image.element.addEventListener( "error", () => {
-						reject( new Error ( "Failed to load image" ) );
+					image.element.addEventListener( "error", ( e ) => {
+						reject( new Error ( `Failed to load image: ${e.target.src}` ) );
 					}, { once: true } );
 					
-					image.element.src = image.thumbUrl ?? image.url;
+					image.element.src = image.url;
 				} );
 			} catch( e ){
-				if( image.url )      URL.revokeObjectURL( image.url );
-				if( image.thumbUrl ) URL.revokeObjectURL( image.thumbUrl );
+				if( image.url ) URL.revokeObjectURL( image.url );
 				
 				let err = e;
 				if( ! ( err instanceof Error ) ){
@@ -564,7 +567,7 @@ export default class ImageTile extends EventTarget
 				await this.waitForParseImages();
 
 				for( let i = 0; i < this.images.length; i++ ){
-					if( this.images[i].thumbUrl !== this.images[i].url && ( ! this.thumbCache[this.images[i].thumbKey].data.done ) ){
+					if( this.thumbCache[this.images[i].thumbKey] && ( ! this.thumbCache[this.images[i].thumbKey].data.done ) ){
 						pending.push( this.images[i] );
 					}
 				}
@@ -578,6 +581,7 @@ export default class ImageTile extends EventTarget
 
 					if( sig?.aborted || ( ! image.ready ) ) return true;
 
+					if( ! image.fileObj ) await image.getFileObjAsync();
 					const bitmap = await createImageBitmap( image.fileObj );
 					try{
 						const ratio  = t_base_height / bitmap.height;
@@ -638,8 +642,8 @@ export default class ImageTile extends EventTarget
 
 							image.element.src = URL.createObjectURL( blob );
 
-							URL.revokeObjectURL( image.thumbUrl );
-							image.thumbUrl = image.element.src;
+							URL.revokeObjectURL( image.url );
+							image.url = image.element.src;
 						}
 
 						this.thumbCache[image.thumbKey].data.done = true;
@@ -750,9 +754,6 @@ export default class ImageTile extends EventTarget
         this.rootElement.replaceChildren();
 
 		for( const image of this.images ) {
-			if( image.thumbUrl && ( image.thumbUrl !== image.url ) ){
-				 URL.revokeObjectURL( image.thumbUrl );
-			}
 	  		if( image.url ) URL.revokeObjectURL( image.url );
 		}
 
