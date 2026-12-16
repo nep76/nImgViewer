@@ -478,18 +478,23 @@ export default class ImageTile extends EventTarget
 	async #findImageFilesAsync( array, dir_handle, gid, signal, path_prefix = "" ){
 		const cur_path = path_prefix ? `${path_prefix}/${dir_handle.name}` : dir_handle.name;
 
-		for( const known_dir of this.knownDirList ){
-			if( signal?.aborted ){
-				return 0
-			} else if( await known_dir.isSameEntry( dir_handle ) ){
-				this.rootElement.dispatchEvent( new CustomEvent( "it_knowndir", {
-					detail: {
-						dir: dir_handle,
-						id: gid
-					}
-				} ) );
-				return 0;
+		let found = false;
+		
+		await this.#workerPoolAsync( this.knownDirList, 0, 20, async ( chkdir, signal ) => {
+			if( ! found && ! signal?.aborted ){
+				if( await chkdir.isSameEntry( dir_handle ) ) found = true;
 			}
+			return true;
+		}, signal );
+
+		if( found ){
+			this.rootElement.dispatchEvent( new CustomEvent( "it_knowndir", {
+				detail: {
+					dir: dir_handle,
+					id: gid
+				}
+			} ) );
+			return 0;
 		}
 
 		this.knownDirList.push( dir_handle );
