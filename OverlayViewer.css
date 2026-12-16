@@ -1,17 +1,26 @@
 dialog#OverlayViewer {
   	color: var(--primary,  #ddd);
-  	border: 1px solid var(--accent-color-primary,  #3f6fc4);
+  	border: 3px solid var(--theme, #333);
   	background-color: var(--theme, #333);
   	border-radius: 10px;
 	overscroll-behavior: contain;
   	text-align: center;    
     overflow: visible;
     position: fixed;
-    padding: 0 16px;
-    width: 95vw;
-    height: 95vh;
+    padding: 0 3px;
+	margin: 0;
+	max-width: none;
+	max-height: none;
+    width: 100vw;
+    height: 100vh;
     flex-direction: column;
 	gap: 2px;
+	transition: opacity 0.1s ease;
+	opacity: 1;
+
+	@starting-style {
+        opacity: 0;
+    }
 }
 
 dialog#OverlayViewer:open {

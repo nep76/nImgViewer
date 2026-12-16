@@ -110,17 +110,15 @@ export default class ImageTile extends EventTarget
 		super();
 
 		this.idh = idh;
+
 		this.galleryWidth = 0;
-
-		this.addWorkerPromise = null;
-		this.thumbWorkerPromise = null;
-
-		this.baseHeight = 220;
+		this.galleryGap   = undefined;
+		this.baseHeight   = 220;
 		
-        this.#init();
-
         this.rootElement = document.createElement( "div" );
         this.rootElement.id = id;
+
+		this.thumbWorkerPromise = null;
 
 		this.job = {
 			findImages: new ImageTileJob(),
@@ -130,7 +128,7 @@ export default class ImageTile extends EventTarget
 		this.job.findImages.job( ( data ) => this.#jobFindImages( data ) );
 		this.job.loadImage.job( ( data ) => this.#jobLoadImage( data ) );
 
-		this.#updateGalleryWidth();
+		this.#init();
     }
 
     #init()
@@ -156,6 +154,9 @@ export default class ImageTile extends EventTarget
 
 	#updateGalleryWidth(){
 		const gallery_style = getComputedStyle( this.rootElement );
+		if( ! this.galleryGap && this.galleryGap !== 0 ){
+			this.galleryGap = parseFloat( gallery_style.columnGap );
+		}
     	this.galleryWidth = this.rootElement.clientWidth - parseFloat( gallery_style.paddingLeft ) - parseFloat( gallery_style.paddingRight );
 	}
 
@@ -361,11 +362,6 @@ export default class ImageTile extends EventTarget
 		return this.rootElement;
 	}
 
-	getId()
-	{
-		return this.id;
-	}
-
 	#tiling( image, ctx = this )
 	{
 		let cur_width = 0, cur_ratio = 0;
@@ -375,14 +371,21 @@ export default class ImageTile extends EventTarget
 
     	if( this.galleryWidth < ( ctx.totalLineWidth + cur_width ) ){
     		const image_cnt  = ctx.lineEnd - ctx.lineStart;
-    		const zoom_ratio = this.galleryWidth / ctx.totalLineWidth;
+			const gap_width  = ( image_cnt - 1 ) * this.galleryGap;
+    		const zoom_ratio = ( this.galleryWidth - ( image_cnt - 1) * 2 ) / ctx.totalLineWidth;
 
+			let line_gap = this.galleryWidth - gap_width;
     		for( let i = 0; i < image_cnt; i++ ){
-				if( ! this.images[ctx.lineStart + i] ) break;
+				const image = this.images[ctx.lineStart + i];
+				if( ! image ) break;
 
-    			this.images[ctx.lineStart + i].element.width  = ( this.images[ctx.lineStart + i].realWidth * ctx.imgsRatio[i] * zoom_ratio ) - 2;
-    			this.images[ctx.lineStart + i].element.height = ( this.images[ctx.lineStart + i].realHeight * ctx.imgsRatio[i] * zoom_ratio ) - 2;
+    			image.element.width  = ( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
+    			image.element.height = ( image.realHeight * ctx.imgsRatio[i] * zoom_ratio );
+
+				line_gap -= image.element.width
     		}
+
+			if( gap_width > 0 ) this.images[ctx.lineStart + image_cnt - 1].element.width += line_gap;
         
     		ctx.imgsRatio.length = 0;
     		ctx.totalLineWidth = 0;
