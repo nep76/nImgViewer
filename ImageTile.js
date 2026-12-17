@@ -98,7 +98,7 @@ class ImageTileJob
 	}
 }
 
-export default class ImageTile extends EventTarget
+export default class ImageTile
 {
 	static requiredDbKeys = [ "thumbCache" ];
 
@@ -107,8 +107,6 @@ export default class ImageTile extends EventTarget
 
     constructor( idh, id )
     {
-		super();
-
 		this.idh = idh;
 
 		this.galleryWidth = 0;
@@ -231,7 +229,7 @@ export default class ImageTile extends EventTarget
 				image.element          = document.createElement( "img" );
 				image.element.alt      = "";
 				image.element.decoding = "async";
-				image.element.title    = image.relativePath;
+				//image.element.title    = image.relativePath;
 				image.element.dataset.groupId = image.groupId;
 				image.element.style.contentVisibility = "auto";
 
@@ -711,7 +709,7 @@ export default class ImageTile extends EventTarget
 		}
 	}
 
-    async addImagesByDirHandlesAsync( dirs, signal )
+    addImagesByDirHandles( dirs, signal )
     {
 		this.job.findImages.start();
 		this.job.loadImage.start();

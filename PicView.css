@@ -1,4 +1,4 @@
-dialog#OverlayViewer {
+#PicView {
   	color: var(--primary,  #ddd);
   	border: 3px solid var(--theme, #333);
   	background-color: var(--theme, #333);
@@ -23,15 +23,15 @@ dialog#OverlayViewer {
     }
 }
 
-dialog#OverlayViewer:open {
+#PicView:open {
 	display: flex;
 }
 
-dialog#OverlayViewer::backdrop {
+#PicView::backdrop {
   	background-color: var(--bg-backdrop);
 }
 
-dialog#OverlayViewer button {
+#PicView button {
   	height: 42px;
   	padding: 0 20px;
   	border: 2px solid transparent;
@@ -44,7 +44,7 @@ dialog#OverlayViewer button {
   	display: inline-block;
 }
 
-dialog#OverlayViewer button:focus {
+#PicView button:focus {
 	border: 2px solid  var(--accent-color-primary, #3f6fc4);
 	background: var(--bg-secondary,  #555);
 	color: var(--accent-color-related, #fff);
@@ -52,16 +52,15 @@ dialog#OverlayViewer button:focus {
   	outline-offset: 0;
 }
 
-dialog#OverlayViewer button:hover {
+#PicView button:hover {
   	background-color: var(--accent-color-primary,  #3f6fc4);
   	color: white;
 }
 
-
-dialog#OverlayViewer #OverlayViewer-ctrl {
+#PicView-ctrl {
     flex: 0 0 42px;
 	width: 100%;
-	max-width: 400px;
+	max-width: 450px;
 	border-radius: 10px;
 	background-color: var(--bg-primary,  #444);
 	margin-left: auto;
@@ -72,11 +71,11 @@ dialog#OverlayViewer #OverlayViewer-ctrl {
 	gap: 2px;
 }
 
-dialog#OverlayViewer #OverlayViewer-ctrl label {
+#PicView-ctrl label {
     display: none;
 }
 
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"] {
+#PicView .PicView-icon {
 	appearance: none;
 	margin: 2px;
 	background-color: var(--bg-button, #444);
@@ -88,13 +87,13 @@ dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"] {
 	height: 40px;
 	position: relative;
 }
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:hover {
+#PicView .PicView-icon:hover {
 	background-color: var(--accent-color-primary,  #3f6fc4);
 }
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:checked {
+#PicView .PicView-icon:checked {
 	background-color: var(--accent-color-secondary, #666);
 }
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]::before {
+#PicView .PicView-icon::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -107,60 +106,101 @@ dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]::before {
     background-color: var(--primary);
 }
 
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:hover::before,
-dialog#OverlayViewer #OverlayViewer-ctrl input[type="checkbox"]:checked::before {
+#PicView .PicView-icon:hover::before,
+#PicView .PicView-icon:checked::before {
 	background-color: var(--accent-color-related, #fff);
 }
 
-dialog#OverlayViewer #OverlayViewer-grayscale::before {
+ #PicView-grayscale::before {
     mask: url( "./grayscale.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./grayscale.svg" ) center / contain no-repeat;
 }
-dialog#OverlayViewer #OverlayViewer-flip-x::before {
+#PicView-flip-x::before {
     mask: url( "./flip-x.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./flip-x.svg" ) center / contain no-repeat;
 }
-dialog#OverlayViewer #OverlayViewer-flip-y::before {
+#PicView-flip-y::before {
     mask: url( "./flip-y.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./flip-y.svg" ) center / contain no-repeat;
 }
 
-dialog#OverlayViewer #OverlayViewer-scrl {
-    flex: 1;
-    width: 100%;
+#PicView-disp {
+	flex: 1;
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	overflow: auto;
+}
+
+#PicView #PicView-disp button {
+	flex: 0 0 5%;
+	max-width: 50px;
+	height: auto;
+	padding:5px;
+	font-size: 0;
+	background-color: var(--bg-primary);
+}
+
+#PicView #PicView-disp button:hover {
+  	background-color: var(--accent-color-primary,  #3f6fc4);
+  	color: white;
+}
+
+#PicView #PicView-disp button:disabled {
+	background-color: var(--bg-primary);
+}
+
+#PicView-prev:before {
+	mask: url( "./prev.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./prev.svg" ) center / contain no-repeat;
+}
+#PicView-next:before {
+	mask: url( "./next.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./next.svg" ) center / contain no-repeat;
+}
+
+#PicView-scrl {
+	flex: 1;
+    min-width: 0;
+	height: 100%;
     overflow: auto;
-    scrollbar-gutter: "stable";
-    overscroll-behavior: "contain";
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
     display: flex;
 }
 
-dialog#OverlayViewer #OverlayViewer-image {
+#PicView-image {
     display: block;
     margin-Inline: auto;
     margin-block: auto;
 }
 
-dialog#OverlayViewer #OverlayViewer-zoom {
+#PicView-zoom {
     flex: 1;
-	min-width: 0;
+	min-width: 50px;
 	vertical-align: bottom;
 	cursor: pointer;
 }
 
-dialog#OverlayViewer #OverlayViewer-zoom-num {
-	flex: 0 0 45px;
+#PicView-zoom-num {
+	box-sizing: border-box;
+	flex: 0 0 calc(6ch + 20px);
+	text-align: right;
 	font-family: Verdana, Geneva, Tahoma, sans-serif;
 	font-size: 13px;
+	font-variant-numeric: tabular-nums;
 	padding: 0 15px 0 5px;
-    cursor: "pointer";
+    cursor: pointer;
+
+	border-right: 1px solid var(--bg-tertiary);
 }
 
-dialog#OverlayViewer #OverlayViewer-close {
+#PicView-close {
 	font-weight: bold;
 	border-width : 0;
 	flex: 0 0 45px;
 }
 
-#OverlayViewer-ctrl button#OverlayViewer-close:focus {
+#PicView-close:focus {
 	background-color: var(--accent-color-primary);
 }

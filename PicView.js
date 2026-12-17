@@ -1,14 +1,23 @@
 
-export default class OverlayViewer {
+export default class PicView{
 
-	constructor( name )
+	#zoomSliderMin = 0;
+	#zoomSliderMax = 1000;
+
+	constructor()
 	{
-		this.name = name;
+		this.user = {};
+
+		this.moveHandler = null;
+
 		this.fit = true;
 		this.zoomRaf = null;
+
+		this.zoomMin = 5;
+		this.zoomMax = 1600;
 		
 		this.focusRatioX = 0;
-		this.focuxRatioY = 0;
+		this.focusRatioY = 0;
 
 		this.grabbing       = false;
 		this.grabStartCoord = [ 0, 0 ];
@@ -16,41 +25,47 @@ export default class OverlayViewer {
 		this.disableClick   = false;
 
 		this.html = document.createRange().createContextualFragment( `
-			<dialog id="OverlayViewer">
-				<div id="OverlayViewer-ctrl">
-					<input type="checkbox" id="OverlayViewer-grayscale"><label for="OverlayViewer-grayscale">グレースケール</label>
-					<input type="checkbox" id="OverlayViewer-flip-x"><label for="OverlayViewer-flip-x">左右反転</label>
-					<input type="checkbox" id="OverlayViewer-flip-y"><label for="OverlayViewer-flip-y">上下反転</label>
-					<input type="range" id="OverlayViewer-zoom">
-					<label for="OverlayViewer-zoom">ズーム</label> <span id="OverlayViewer-zoom-num"></span>
-					<button type="button" id="OverlayViewer-close" title="閉じる" aria-label="ビューワーを閉じる" autofocus>✕</button>
+			<dialog id="PicView">
+				<div id="PicView-ctrl">
+					<input type="checkbox" class="PicView-icon" id="PicView-grayscale"><label for="PicView-grayscale">グレースケール</label>
+					<input type="checkbox" class="PicView-icon" id="PicView-flip-x"><label for="PicView-flip-x">左右反転</label>
+					<input type="checkbox" class="PicView-icon" id="PicView-flip-y"><label for="PicView-flip-y">上下反転</label>
+					<input type="range" id="PicView-zoom">
+					<label for="PicView-zoom">ズーム</label> <span id="PicView-zoom-num"></span>
+					<button type="button" id="PicView-close" title="閉じる" aria-label="ビューワーを閉じる" autofocus>✕</button>
 				</div>
-				<div id="OverlayViewer-scrl" draggable="false">
-					<img id="OverlayViewer-image" draggable="false">
+				<div id="PicView-disp">
+					<button type="button" class="PicView-icon" id="PicView-prev" title="前へ" disabled>前へ</button>
+					<div id="PicView-scrl" draggable="false">
+						<img id="PicView-image" draggable="false">
+					</div>
+					<button type="button" class="PicView-icon" id="PicView-next" title="次へ" disabled>次へ</button>
 				</div>
 			</dialog>
 		` );
 
 		this.domTree = {
 			root : this.html.firstElementChild,
-		  	ctrl : this.html.querySelector( "#OverlayViewer-ctrl" ),
-		  	close: this.html.querySelector( "#OverlayViewer-close" ),
-		 	scrl : this.html.querySelector( "#OverlayViewer-scrl" ),
-		  	image: this.html.querySelector( "#OverlayViewer-image" ),
+		  	ctrl : this.html.querySelector( "#PicView-ctrl" ),
+		  	close: this.html.querySelector( "#PicView-close" ),
+		 	scrl : this.html.querySelector( "#PicView-scrl" ),
+		  	image: this.html.querySelector( "#PicView-image" ),
+			prev : this.html.querySelector( "#PicView-prev" ),
+			next : this.html.querySelector( "#PicView-next" ),
 
-			grayscale: this.html.querySelector( "#OverlayViewer-grayscale" ),
-			flipX    : this.html.querySelector( "#OverlayViewer-flip-x" ),
-			flipY    : this.html.querySelector( "#OverlayViewer-flip-y" ),
-		  	zoom     : this.html.querySelector( "#OverlayViewer-zoom" ),
-			zoomNum  : this.html.querySelector( "#OverlayViewer-zoom-num" )
+			grayscale: this.html.querySelector( "#PicView-grayscale" ),
+			flipX    : this.html.querySelector( "#PicView-flip-x" ),
+			flipY    : this.html.querySelector( "#PicView-flip-y" ),
+		  	zoom     : this.html.querySelector( "#PicView-zoom" ),
+			zoomNum  : this.html.querySelector( "#PicView-zoom-num" )
 		};
 
 		if( name ) this.domTree.root.className = name;
 	  
-		this.domTree.zoom.min   = 10;
-		this.domTree.zoom.max   = 1600;
-		this.domTree.zoom.value = 200;
-		this.domTree.zoom.step  = 2;
+		this.domTree.zoom.min   = this.#zoomSliderMin;
+		this.domTree.zoom.max   = this.#zoomSliderMax;
+		this.domTree.zoom.value = this.#zoomToSlider( 100 );
+		this.domTree.zoom.step  = 1;
 	  	this.domTree.zoomNum.textContent = "100%";
 
 		this.domTree.image.style.height = "100%";
@@ -66,7 +81,7 @@ export default class OverlayViewer {
 		    this.setUrl( "" );
 
 			this.fit = true;
-			this.#resetZoom();			
+			this.setZoom( 100 );			
 		  }
 		}, false );
 
@@ -89,7 +104,7 @@ export default class OverlayViewer {
 		} );
 
 		this.domTree.zoomNum.addEventListener( "click", () => {
-			this.#resetZoom();
+			this.setZoom( 100 );
 		} );
 
 		this.domTree.zoom.addEventListener( "pointerdown", () => {
@@ -97,7 +112,7 @@ export default class OverlayViewer {
 		} );
 		this.domTree.zoom.addEventListener( "input", () => {
 			this.#updateZoom();
-	  		this.domTree.zoomNum.textContent = `${this.domTree.zoom.value / 2}%`;
+	  		this.domTree.zoomNum.textContent = `${this.#sliderToZoom( this.domTree.zoom.valueAsNumber )}%`;
 		} );
 
 		this.domTree.scrl.addEventListener( "pointerdown", ( e ) => {
@@ -144,13 +159,32 @@ export default class OverlayViewer {
 				e.target.style.cursor = "zoom-in";
 			}
 		} );
+
+		this.domTree.prev.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
+		window.addEventListener( "keydown", ( e ) => {
+			if( e.key === "ArrowLeft" ){
+				e.preventDefault();
+				this.domTree.prev.click();
+			}
+		} );
+		this.domTree.next.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
+		window.addEventListener( "keydown", ( e ) => {
+			if( e.key === "ArrowRight" ){
+				e.preventDefault();
+				this.domTree.next.click();
+			}
+		} );
 	}
 
-	#resetZoom()
-	{
-		this.domTree.zoom.value = 200;
-		this.domTree.zoomNum.textContent = "100%";
-		this.#updateZoom();
+	#sliderToZoom( slider ){
+		const ratio = ( slider - this.#zoomSliderMin ) / ( this.#zoomSliderMax - this.#zoomSliderMin );
+		const zoom = this.zoomMin * ( ( this.zoomMax / this.zoomMin ) ** ratio );
+		return Math.round( zoom );
+	}
+
+	#zoomToSlider( zoom ) {
+		const ratio = Math.log( zoom / this.zoomMin ) / Math.log( this.zoomMax / this.zoomMin );
+		return Math.round( this.#zoomSliderMin + ratio * ( this.#zoomSliderMax - this.#zoomSliderMin ) );
 	}
 
 	#updateFocusRatio( x, y )
@@ -163,7 +197,7 @@ export default class OverlayViewer {
 
 	#updateZoom()
 	{
-		const scale = this.domTree.zoom.valueAsNumber / 200;
+		const scale = this.#sliderToZoom( this.domTree.zoom.valueAsNumber ) / 100;
 
 		this.domTree.image.style.height = this.fit ? `${100 * scale}%` : `${this.domTree.image.naturalHeight * scale}px`
 
@@ -176,6 +210,23 @@ export default class OverlayViewer {
 
 		  this.zoomRaf = null;
 		} );
+	}
+
+	#moveUrl( e )
+	{
+		const action = e.currentTarget.id === "PicView-prev" ? "previous" : "next";
+
+		this.domTree.root.dispatchEvent( new CustomEvent( "pv_move", {
+			detail: {
+				action: action
+			}
+		} ) );
+	}
+
+	movablePrevNext( prev, next )
+	{
+		this.domTree.prev.disabled = ! prev;
+		this.domTree.next.disabled = ! next;
 	}
 
 	getRootElement()
@@ -202,7 +253,25 @@ export default class OverlayViewer {
 	  	if( url === "" ){
 	    	this.domTree.image.removeAttribute( "src" );
 	  	} else{
+			this.domTree.root.dispatchEvent( new CustomEvent( "pv_querymovable" ) );
 	    	this.domTree.image.src = url;
 	  	}
 	}
+	
+	setZoom( zoom )
+	{
+		this.domTree.zoom.value = this.#zoomToSlider( zoom );
+		this.domTree.zoomNum.textContent = `${zoom}%`;
+		this.#updateZoom();
+	}
+
+	addEventListener( event, cb, flags )
+    {
+        this.domTree.root.addEventListener( event, cb, flags );
+    }
+
+    removeEventListener( event, cb, flags )
+    {
+        this.domTree.root.removeEventListener( event, cb, flags );
+    }
 }

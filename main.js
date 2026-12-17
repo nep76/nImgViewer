@@ -1,13 +1,13 @@
 import IndexedDbHash from "./IndexedDbHash.js";
 import ImageTile from "./ImageTile.js";
-import OverlayViewer from "./OverlayViewer.js";
+import PicView from "./PicView.js";
 import ToastNotification from "./ToastNotification.js";
 
 const mIndexedDbHash = new IndexedDbHash( "nImgViewer",
 	3, [ "dirs", ...ImageTile.requiredDbKeys ]
 );
 const mImageTile     = new ImageTile( mIndexedDbHash, "gallery" );
-const mOverlayViewer = new OverlayViewer( null );
+const mPicView = new PicView();
 const mNotification  = new ToastNotification();
 
 const mAddImageState = {
@@ -353,15 +353,9 @@ function add_image_wrapper( dir_handle, id )
 					dirs.push( dir );
 				}
 
-				await mImageTile.addImagesByDirHandlesAsync( dirs, mAddImageState.abortCtrl.signal );
+				mImageTile.addImagesByDirHandles( dirs, mAddImageState.abortCtrl.signal );
 				mImageTile.createThumbnails( mThumbState.abortCtrl.signal );
 			}
-			
-			/*await mImageTile.waitForParseImages().catch( ( e ) => {
-				if( e instanceof AggregateError ){
-					console.error( e.errors );
-				}
-			} );*/
 		} catch( e ){
 			console.error( e );
 		} finally{
@@ -371,6 +365,23 @@ function add_image_wrapper( dir_handle, id )
 	} )();
 
 	return mAddImageState.lastPromise;
+}
+
+async function prepare_picview_async( cur )
+{
+	if( ! cur ) throw new Error( `prepare_picview_async failed: ${cur}` );
+
+	const [ prev, next ] = [ cur.element.previousElementSibling, cur.element.nextElementSibling ];
+
+	if( ! cur.user.origUrl ){
+		await cur.getFileObjAsync();
+		cur.user.origUrl = URL.createObjectURL( cur.fileObj );
+	}
+
+	mPicView.user.curImage  = cur;
+	mPicView.user.prevImage = prev ? prev.imageTileObj : null;
+	mPicView.user.nextImage = next ? next.imageTileObj : null;
+
 }
 
 window.addEventListener( "scrollend", () => {
@@ -608,19 +619,26 @@ document.addEventListener( "DOMContentLoaded", async () => {
 			clearInterval( restore_position );
 		}
 	}, 100 );
+
+	mPicView.addEventListener( "pv_querymovable", () => {
+		mPicView.movablePrevNext( mPicView.user.prevImage, mPicView.user.nextImage );
+	} );
 	
+	mPicView.addEventListener( "pv_move", async ( e ) => {
+		const cur = e.detail.action === "previous" ? mPicView.user.prevImage : mPicView.user.nextImage;
+	
+		await prepare_picview_async( cur );
+		mPicView.setUrl( cur.user.origUrl );
+	} );
+
 	mImageTile.addEventListener( "click", async ( e ) => {
 		const img = e.target.closest( "img" );
 		if( ! img || ! mImageTile.getRootElement().contains( img ) ) return;
-
 		
-		if( ! img.imageTileObj.user.origUrl ){
-			await img.imageTileObj.getFileObjAsync();
-			img.imageTileObj.user.origUrl = URL.createObjectURL( img.imageTileObj.fileObj );
-		}
+		await prepare_picview_async( img.imageTileObj );
 
-		mOverlayViewer.setUrl( img.imageTileObj.user.origUrl );
-		mOverlayViewer.show();
+		mPicView.setUrl( img.imageTileObj.user.origUrl );
+		mPicView.show();
 	} );
 
 	mImageTile.addEventListener( "it_knowndir", async ( e ) => {
@@ -643,7 +661,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	apply_theme( getLocalStorage( "theme" ) );
 
-	document.body.appendChild( mOverlayViewer.getRootElement() );
+	document.body.appendChild( mPicView.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
 	document.querySelector( "main" ).appendChild( mImageTile.getRootElement() );
 
