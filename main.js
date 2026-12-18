@@ -505,7 +505,7 @@ document.getElementById( "rebuild-ok" ).addEventListener( "click", async () => {
 		for( const key of Object.keys( mDeniedDirHandle ) ){
 			const perm = await mDeniedDirHandle[key].dirHandle.requestPermission( { mode: "read" } );
 			if( perm !== "granted" ){
-				console.log( `nImgViewer: Permission denied to read the directory: ${mDeniedDirHandle[key].dirHandle.name }` );
+				console.log( `Permission denied to read the directory: ${mDeniedDirHandle[key].dirHandle.name }` );
 			} else{
 				accpeted_dir_handle[key] = mDeniedDirHandle[key];
 			}

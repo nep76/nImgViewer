@@ -4,8 +4,9 @@ export default class PicView{
 	#zoomSliderMin = 0;
 	#zoomSliderMax = 1000;
 
-	constructor()
+	constructor( w = window )
 	{
+		this.window = w;
 		this.user = {};
 
 		this.moveHandler = null;
@@ -24,14 +25,15 @@ export default class PicView{
 		this.grabScrollBase = [ 0, 0 ];
 		this.disableClick   = false;
 
-		this.html = document.createRange().createContextualFragment( `
+		this.html = this.window.document.createRange().createContextualFragment( `
 			<dialog id="PicView">
 				<div id="PicView-ctrl">
-					<input type="checkbox" class="PicView-icon" id="PicView-grayscale"><label for="PicView-grayscale">グレースケール</label>
-					<input type="checkbox" class="PicView-icon" id="PicView-flip-x"><label for="PicView-flip-x">左右反転</label>
-					<input type="checkbox" class="PicView-icon" id="PicView-flip-y"><label for="PicView-flip-y">上下反転</label>
+					<input type="checkbox" class="PicView-icon" id="PicView-grayscale" title="グレースケール"><label for="PicView-grayscale">グレースケール</label>
+					<input type="checkbox" class="PicView-icon" id="PicView-flip-x" title="左右反転"><label for="PicView-flip-x">左右反転</label>
+					<input type="checkbox" class="PicView-icon" id="PicView-flip-y" title="上下反転"><label for="PicView-flip-y">上下反転</label>
 					<input type="range" id="PicView-zoom">
 					<label for="PicView-zoom">ズーム</label> <span id="PicView-zoom-num"></span>
+					<button type="button"  class="PicView-icon" id="PicView-pip" title="ピクチャインピクチャ" aria-label="画像をピクチャインピクチャで開く">PiP</button>
 					<button type="button" id="PicView-close" title="閉じる" aria-label="ビューワーを閉じる" autofocus>✕</button>
 				</div>
 				<div id="PicView-disp">
@@ -53,12 +55,20 @@ export default class PicView{
 			prev : this.html.querySelector( "#PicView-prev" ),
 			next : this.html.querySelector( "#PicView-next" ),
 
+			pip      : this.html.querySelector( "#PicView-pip" ),
 			grayscale: this.html.querySelector( "#PicView-grayscale" ),
 			flipX    : this.html.querySelector( "#PicView-flip-x" ),
 			flipY    : this.html.querySelector( "#PicView-flip-y" ),
 		  	zoom     : this.html.querySelector( "#PicView-zoom" ),
 			zoomNum  : this.html.querySelector( "#PicView-zoom-num" )
 		};
+
+		if( this.window !== window ){
+			this.domTree.pip.disabled       = true;
+			this.domTree.pip.style.display  = "none";
+			this.domTree.prev.style.display = "none";
+			this.domTree.next.style.display = "none";
+		}
 
 		this.domTree.zoom.min   = this.#zoomSliderMin;
 		this.domTree.zoom.max   = this.#zoomSliderMax;
@@ -79,7 +89,9 @@ export default class PicView{
 		    this.setUrl( "" );
 
 			this.fit = true;
-			this.setZoom( 100 );			
+			this.setZoom( 100 );
+			
+			if( this.window !== window ) this.window.close();
 		  }
 		}, false );
 
@@ -114,7 +126,7 @@ export default class PicView{
 		} );
 
 		this.domTree.scrl.addEventListener( "pointerdown", ( e ) => {
-			window.getSelection()?.removeAllRanges();
+			this.window.getSelection()?.removeAllRanges();
 			this.grabStartCoord[0] = e.clientX;
 			this.grabStartCoord[1] = e.clientY;
 			this.grabScrollBase[0] = e.currentTarget.scrollLeft;
@@ -122,7 +134,7 @@ export default class PicView{
 			this.grabbing = true;
 			e.target.style.cursor = "grabbing";
 		} );
-		document.body.addEventListener( "pointerup", () => {
+		this.window.document.body.addEventListener( "pointerup", () => {
 			this.grabbing = false;
 			this.domTree.image.style.cursor = this.fit ? "zoom-in" : "zoom-out";
 		} );
@@ -159,19 +171,49 @@ export default class PicView{
 		} );
 
 		this.domTree.prev.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
-		window.addEventListener( "keydown", ( e ) => {
+		this.window.addEventListener( "keydown", ( e ) => {
 			if( e.key === "ArrowLeft" ){
 				e.preventDefault();
 				this.domTree.prev.click();
 			}
 		} );
 		this.domTree.next.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
-		window.addEventListener( "keydown", ( e ) => {
+		this.window.addEventListener( "keydown", ( e ) => {
 			if( e.key === "ArrowRight" ){
 				e.preventDefault();
 				this.domTree.next.click();
 			}
 		} );
+
+		this.domTree.pip.addEventListener( "click", () => this.#createPip() );
+	}
+
+	async #createPip()
+	{
+		const pip = await this.window.documentPictureInPicture.requestWindow( { width: 400, height: 400 } );
+
+		[...this.window.document.styleSheets].forEach( ( stylesheet ) => {
+			try {
+				const cssRules = [...stylesheet.cssRules].map((rule) => rule.cssText).join('');
+				const style = this.window.document.createElement('style');
+				style.textContent = cssRules;
+				pip.document.head.append(style);
+			} catch( _e ){
+				if( stylesheet.href ){
+					const link = this.window.document.createElement('link');
+					link.rel = 'stylesheet';
+					link.href = stylesheet.href;
+					pip.document.head.append(link);
+				}
+			}
+		} );
+
+		if( document.documentElement.dataset.theme ) pip.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
+
+		pip.pipPicView = new PicView( pip );
+		pip.pipPicView.setUrl( this.domTree.image.src );
+		pip.document.body.appendChild( pip.pipPicView.getRootElement() );
+		pip.pipPicView.show();
 	}
 
 	#sliderToZoom( slider ){
@@ -195,18 +237,17 @@ export default class PicView{
 
 	#updateZoom()
 	{
-		const scale = this.#sliderToZoom( this.domTree.zoom.valueAsNumber ) / 100;
+		if( this.zoomRaf ) return;
+		
+		this.zoomRaf = this.window.requestAnimationFrame( () => {
+			const scale = this.#sliderToZoom( this.domTree.zoom.valueAsNumber ) / 100;
+			this.domTree.image.style.height = this.fit ? `${100 * scale}%` : `${this.domTree.image.naturalHeight * scale}px`
 
-		this.domTree.image.style.height = this.fit ? `${100 * scale}%` : `${this.domTree.image.naturalHeight * scale}px`
+			const rect = this.domTree.image.getBoundingClientRect();
+			this.domTree.scrl.scrollTop     = rect.height * this.focusRatioY - this.domTree.scrl.clientHeight / 2;
+			this.domTree.scrl.scrollLeft    = rect.width  * this.focusRatioX - this.domTree.scrl.clientWidth  / 2;
 
-		if( this.zoomRaf ) cancelAnimationFrame( this.zoomRaf );
-		this.zoomRaf = requestAnimationFrame( () => {
-		  const rect = this.domTree.image.getBoundingClientRect();
-
-		  this.domTree.scrl.scrollTop  = rect.height * this.focusRatioY - this.domTree.scrl.clientHeight / 2;
-		  this.domTree.scrl.scrollLeft = rect.width  * this.focusRatioX - this.domTree.scrl.clientWidth / 2;
-
-		  this.zoomRaf = null;
+			this.zoomRaf = null;
 		} );
 	}
 

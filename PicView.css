@@ -47,7 +47,7 @@
 #PicView button:focus {
 	border: 2px solid  var(--accent-color-primary, #3f6fc4);
 	background: var(--bg-secondary,  #555);
-	color: var(--accent-color-related, #fff);
+	color: var(--primary, #fff);
   	outline: 0;	
   	outline-offset: 0;
 }
@@ -86,6 +86,7 @@
 	width: 40px;
 	height: 40px;
 	position: relative;
+	font-size: 0;
 }
 #PicView .PicView-icon:hover {
 	background-color: var(--accent-color-primary,  #3f6fc4);
@@ -122,6 +123,10 @@
 #PicView-flip-y::before {
     mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
+}
+#PicView-pip::before {
+    mask: url( "./icons/pip.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/pip.svg" ) center / contain no-repeat;
 }
 
 #PicView-disp {
@@ -203,4 +208,5 @@
 
 #PicView-close:focus {
 	background-color: var(--accent-color-primary);
+	color: var(--accent-color-related);
 }
