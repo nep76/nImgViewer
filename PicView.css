@@ -112,16 +112,16 @@
 }
 
  #PicView-grayscale::before {
-    mask: url( "./grayscale.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./grayscale.svg" ) center / contain no-repeat;
+    mask: url( "./icons/grayscale.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/grayscale.svg" ) center / contain no-repeat;
 }
 #PicView-flip-x::before {
-    mask: url( "./flip-x.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./flip-x.svg" ) center / contain no-repeat;
+    mask: url( "./icons/flip-x.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/flip-x.svg" ) center / contain no-repeat;
 }
 #PicView-flip-y::before {
-    mask: url( "./flip-y.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./flip-y.svg" ) center / contain no-repeat;
+    mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
 }
 
 #PicView-disp {
@@ -151,12 +151,12 @@
 }
 
 #PicView-prev:before {
-	mask: url( "./prev.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./prev.svg" ) center / contain no-repeat;
+	mask: url( "./icons/prev.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/prev.svg" ) center / contain no-repeat;
 }
 #PicView-next:before {
-	mask: url( "./next.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./next.svg" ) center / contain no-repeat;
+	mask: url( "./icons/next.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/next.svg" ) center / contain no-repeat;
 }
 
 #PicView-scrl {

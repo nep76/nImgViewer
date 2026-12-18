@@ -257,8 +257,8 @@ dialog.alert::before {
 
     background-color: var(--primary);
 
-    mask: url( "./alert.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./alert.svg" ) center / contain no-repeat;
+    mask: url( "./icons/alert.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/alert.svg" ) center / contain no-repeat;
 }
 
 dialog p {
@@ -270,16 +270,16 @@ dialog p {
 	anchor-name: --add-button;
 }
 #add::before {
-    mask: url( "./folderopen.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./folderopen.svg" ) center / contain no-repeat;
+    mask: url( "./icons/folderopen.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/folderopen.svg" ) center / contain no-repeat;
 }
 #sort::before {
-    mask: url( "./sort.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./sort.svg" ) center / contain no-repeat;
+    mask: url( "./icons/sort.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/sort.svg" ) center / contain no-repeat;
 }
 #reset::before {
-    mask: url( "./reset.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./reset.svg" ) center / contain no-repeat;
+    mask: url( "./icons/reset.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/reset.svg" ) center / contain no-repeat;
 }
 
 #theme {
@@ -301,16 +301,16 @@ dialog p {
 	background-color: var(--primary);
 }
 #theme.theme-auto::before {
-    mask: url( "./theme.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./theme.svg" ) center / contain no-repeat;
+    mask: url( "./icons/theme.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/theme.svg" ) center / contain no-repeat;
 }
 #theme.theme-light::before {
-    mask: url( "./sun.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./sun.svg" ) center / contain no-repeat;
+    mask: url( "./icons/sun.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/sun.svg" ) center / contain no-repeat;
 }
 #theme.theme-dark::before {
-    mask: url( "./moon.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./moon.svg" ) center / contain no-repeat;
+    mask: url( "./icons/moon.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/moon.svg" ) center / contain no-repeat;
 }
 
 #gallery {
