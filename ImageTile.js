@@ -1,6 +1,6 @@
 class ImageTileJob
 {
-	static EXIT = Symbol( "ExitWorker" );
+	static EXIT = Symbol( "ExitMarker" );
 
 	#enqueue = {};
 	#working = {};
@@ -113,7 +113,7 @@ export default class ImageTile
 		this.galleryGap   = undefined;
 		this.baseHeight   = 220;
 		
-        this.rootElement = document.createElement( "div" );
+        this.rootElement    = document.createElement( "div" );
         this.rootElement.id = id;
 
 		this.thumbWorkerPromise = null;
@@ -150,12 +150,14 @@ export default class ImageTile
         dic.imgsRatio      = [];
 	}
 
-	#updateGalleryWidth(){
+	#updateGalleryWidth()
+	{
 		const gallery_style = getComputedStyle( this.rootElement );
-		if( ! this.galleryGap && this.galleryGap !== 0 ){
-			this.galleryGap = parseFloat( gallery_style.columnGap );
-		}
-    	this.galleryWidth = this.rootElement.clientWidth - parseFloat( gallery_style.paddingLeft ) - parseFloat( gallery_style.paddingRight );
+
+		this.galleryGap   = parseFloat( gallery_style.columnGap ) || 0;
+		this.galleryWidth = this.rootElement.getBoundingClientRect().width - 
+		                    parseFloat( gallery_style.paddingLeft )        -
+							parseFloat( gallery_style.paddingRight );
 	}
 
 	async #jobFindImages( data )
@@ -371,14 +373,14 @@ export default class ImageTile
     	if( this.galleryWidth < ( ctx.totalLineWidth + cur_width ) ){
     		const image_cnt  = ctx.lineEnd - ctx.lineStart;
 			const gap_width  = ( image_cnt - 1 ) * this.galleryGap;
-    		const zoom_ratio = ( this.galleryWidth - ( image_cnt - 1) * 2 ) / ctx.totalLineWidth;
+    		const zoom_ratio = ( this.galleryWidth - gap_width ) / ctx.totalLineWidth;
 
 			let line_gap = this.galleryWidth - gap_width;
     		for( let i = 0; i < image_cnt; i++ ){
 				const image = this.images[ctx.lineStart + i];
 				if( ! image ) break;
 
-    			image.element.width  = ( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
+    			image.element.width  = Math.round( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
     			image.element.height = ( image.realHeight * ctx.imgsRatio[i] * zoom_ratio );
 
 				line_gap -= image.element.width

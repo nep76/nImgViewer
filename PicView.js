@@ -60,8 +60,6 @@ export default class PicView{
 			zoomNum  : this.html.querySelector( "#PicView-zoom-num" )
 		};
 
-		if( name ) this.domTree.root.className = name;
-	  
 		this.domTree.zoom.min   = this.#zoomSliderMin;
 		this.domTree.zoom.max   = this.#zoomSliderMax;
 		this.domTree.zoom.value = this.#zoomToSlider( 100 );

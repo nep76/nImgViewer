@@ -150,5 +150,4 @@ export default class IndexedDbHash extends EventTarget {
 		    req.onblocked = () => reject( new Error( "Failed to delete db: Blocked" ) );
 		} );
 	}
-
 }

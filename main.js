@@ -6,9 +6,9 @@ import ToastNotification from "./ToastNotification.js";
 const mIndexedDbHash = new IndexedDbHash( "nImgViewer",
 	3, [ "dirs", ...ImageTile.requiredDbKeys ]
 );
-const mImageTile     = new ImageTile( mIndexedDbHash, "gallery" );
-const mPicView = new PicView();
-const mNotification  = new ToastNotification();
+const mImageTile    = new ImageTile( mIndexedDbHash, "gallery" );
+const mPicView      = new PicView();
+const mNotification = new ToastNotification();
 
 const mAddImageState = {
 	abortCtrl    : null,
@@ -381,7 +381,6 @@ async function prepare_picview_async( cur )
 	mPicView.user.curImage  = cur;
 	mPicView.user.prevImage = prev ? prev.imageTileObj : null;
 	mPicView.user.nextImage = next ? next.imageTileObj : null;
-
 }
 
 window.addEventListener( "scrollend", () => {
