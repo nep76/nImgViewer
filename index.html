@@ -15,10 +15,41 @@
 <body>	
 	<header>
 		<h1 id="app-name">nImgViewer</h1>
-		<button type="button" id="theme" title=""></button>
-		<button type="button" id="add" title="フォルダを追加">フォルダを追加</button>
-		<button type="button" id="sort" title="ソート">ソート</button>
-		<button type="button" id="reset" commandfor="delete-modal" command="show-modal" title="追加されたフォルダを全てクリア">フォルダをクリア</button>
+		<button type="button" class="icon-button" id="theme" title=""></button>
+		<div class="popup-menu">
+			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-workspaces" id="switch" title="ワークスペースを切替">ワークスペースを切替</button>
+
+			<div class="popup-menu-list" id="menu-workspaces" hidden>
+				<ul class="popup-menu-items-row">
+					<li><button type="button">追加</button></li>
+				</ul>
+				<ul>
+					<li><button type="button">Workspace1</button></li>
+					<li><button type="button">Workspace2</button></li>
+				</ul>
+				<ul>
+					<li><button type="button">SUBMENU</button></li>
+				</ul>
+			</div>
+		</div>
+		<button type="button" class="icon-button" id="add" title="フォルダを追加">フォルダを追加</button>
+		<div class="popup-menu">
+			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-settings" id="settings" title="設定">設定</button>
+
+			<div class="popup-menu-list" id="menu-settings" hidden>
+				<ul>
+					<li><button type="button" id="sort">並び替え</button></li>
+				</ul>
+				<ul>
+					<li><button type="button">ワークスペースをクリア</button></li>
+					<li><button type="button">ワークスペースを削除</button></li>
+					<li><button type="button">ワークスペースを再構築</button></li>
+				</ul>
+				<ul>
+					<li><button type="button" id="reset" commandfor="delete-modal" command="show-modal">全データを初期化</button></li>
+				</ul>
+			</div>
+		</div>
 	</header>
 
 	<main>

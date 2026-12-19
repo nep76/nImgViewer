@@ -1,18 +1,19 @@
 
-export default class IndexedDbHash extends EventTarget {
-	constructor( name, ver, keys )
+export default class IndexedDbHash extends EventTarget
+{
+	constructor( ver, keys )
 	{
 		super();
-
-		if( name === null || name === undefined || name === "" ) throw new Error( "ImageDb: Database name required." );
-
-		this.name = name;
+		
+		this.name = null;
 		this.ver  = ver;
 		this.keys = keys;
   	}
 
   	#open_db()
   	{
+		if( this.name === null ) throw new Error( "Database name not set" );
+
     	return new Promise( ( resolve, reject ) => {
       		const req = indexedDB.open( this.name, this.ver );
 
@@ -40,6 +41,12 @@ export default class IndexedDbHash extends EventTarget {
       		req.onerror   = () => reject( req.error );
     	} );
   	}
+
+	switch( name )
+	{
+		if( name === null || name === undefined || name === "" ) throw new Error( "ImageDb: Database name required." );
+		this.name = name;
+	}
 
 	async loadDataAsync( key, cb )
 	{
@@ -149,5 +156,17 @@ export default class IndexedDbHash extends EventTarget {
 		    req.onerror   = () => reject( req.error );
 		    req.onblocked = () => reject( new Error( "Failed to delete db: Blocked" ) );
 		} );
+	}
+
+	async findDbAsync( name )
+	{
+		const db_list = await indexedDB.databases();
+		return db_list.some( ( db ) => db.name === name );
+	}
+
+	async getDbListAsync()
+	{
+		const db_list = await indexedDB.databases();
+		return db_list.map( ( db ) => db.name );
 	}
 }

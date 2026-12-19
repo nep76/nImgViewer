@@ -3,12 +3,12 @@ import ImageTile from "./ImageTile.js";
 import PicView from "./PicView.js";
 import ToastNotification from "./ToastNotification.js";
 
-const mIndexedDbHash = new IndexedDbHash( "nImgViewer",
-	3, [ "dirs", ...ImageTile.requiredDbKeys ]
-);
-const mImageTile    = new ImageTile( mIndexedDbHash, "gallery" );
-const mPicView      = new PicView();
-const mNotification = new ToastNotification();
+const mAppName = "nImgViewer";
+
+const mIndexedDbHash = new IndexedDbHash( 3, [ "dirs", ...ImageTile.requiredDbKeys ] );
+const mImageTile     = new ImageTile( mIndexedDbHash, "gallery" );
+const mPicView       = new PicView();
+const mNotification  = new ToastNotification();
 
 const mAddImageState = {
 	abortCtrl    : null,
@@ -26,14 +26,29 @@ const mReCalcState = {
 	pending    : false
 };
 
+let mCurrentWorkspace;
+let mWorkspaces;
+
 let mDirs = {};
+let mDirOrder = [];
 let mDeniedDirHandle = {};
 
-let mDirOrder = [];
 let mDraftOrder = [];
 let mDragSrcGid = null;
 
 let mRestoreScroll = true;
+
+function chkLocalStorage()
+{
+	const dir_order = localStorage.Item( "dir-order" );
+	if( dir_order ){
+		const order = JSON.parse( dir_order );
+		if( Array.isArray( order ) ){
+			// 移行
+		}
+		localStorage.removeItem( "dir-order" );
+	}
+}
 
 function setLocalStorage( id, data )
 {
@@ -48,6 +63,26 @@ function setLocalStorage( id, data )
 				break;
 			case "scroll-pos":
 				localStorage.setItem( id, parseInt( data, 10 ) || 0 );
+				break;
+			case "last-workspace":
+				localStorage.setItem( id, data );
+				break;
+			case "workspaces":
+				if( data !== null && typeof data === "object" && ! Array.isArray( data ) ){
+					localStorage.setItem( id, JSON.stringify( data ) );
+				} else{
+					throw new Error( `Invalid argument: ${data}` );
+				}
+				break;
+			case "workspace-sort":
+				{
+					const [ sort, ws ] = data;
+					if( ws && Array.isArray( sort ) ){
+						localStorage.setItem( `${ws}:sort`, JSON.stringify( sort ) );
+					} else{
+						throw new Error( `Invalid arguments: ${ws}, ${sort}` );
+					}
+				}
 				break;
 			case "dir-order":
 				if( Array.isArray( data ) ){
@@ -66,9 +101,11 @@ function setLocalStorage( id, data )
 	return true;
 }
 
-function getLocalStorage( id )
+function getLocalStorage( id, params )
 {
-	const v = localStorage.getItem( id );
+	let v;
+	
+	if( ! params ) v = localStorage.getItem( id );
 
 	switch( id ){
 		case "theme":
@@ -77,6 +114,29 @@ function getLocalStorage( id )
 		case "policy-ok":
 		case "clear-db":
 			return v === "1";
+		case "last-workspace":
+			return v ?? "nImgViewer";
+		case "workspaces":
+			if( v ){
+				const ws = JSON.parse( v );
+				if( typeof ws === "object" && ! Array.isArray( ws ) ){
+					return ws;
+				} else{
+					console.error( "workspaces is not object" );
+				}
+			}
+			return {};
+		case "workspace-sort":
+			v = localStorage.getItem( `${params}:sort` );
+			if( v ){
+				const order = JSON.parse( v );
+				if( Array.isArray( order ) || ! params ){
+					return order;
+				} else{
+					console.error( "data is not array." );
+				}
+			}
+			return [];
 		case "dir-order":
 			if( v ){
 				const order = JSON.parse( v );
@@ -289,6 +349,66 @@ function render_sort_list( focus_gid = null, focus_direction = null )
 	if( focus_target ) focus_target.focus();
 }
 
+function create_workspace( name )
+{
+	const ws = `${mAppName}-${crypto.randomUUID()}`;
+
+	if( typeof name !== "string" || name === "" ){
+		return null;
+	}
+
+	mWorkspaces[ws] = {
+		id  : ws,
+		name: name,
+		dirOrder: []
+	};
+
+	return ws;
+}
+
+async function open_workspace( id )
+{
+	if( ! await mIndexedDbHash.findDbAsync( id ) ){
+		return false;
+	}
+	mIndexedDbHash.switch( id );
+
+	// dbはあるがエントリがない場合
+	if( ! Object.hasOwn( mWorkspaces, id ) ){
+		mWorkspaces[id] = {
+			id: id,
+			name: "Untitled",
+		};
+		mDirOrder = [];
+	} else{
+		mDirOrder = getLocalStorage( "workspace-sort", id );
+	}
+
+	return true;
+}
+
+async function close_workspace()
+{
+	mAddImageState.abortCtrl?.abort();
+	mThumbState.abortCtrl?.abort();
+
+	const results = await Promise.allSettled( [
+		mImageTile.waitForParseImages(),
+		mImageTile.waitForCreateThumbnails()
+	] );
+
+	results.forEach( ( e ) => {
+		if( e.status === "rejected" && e.reason.name !== "AbortError" ){
+			console.error( e.reason );
+		}
+	} );
+
+	mAddImageState.queue.length = 0;
+
+	mImageTile.clear();
+	update_status();
+}
+
 function update_status()
 {
 	const cnt = mImageTile.getImagesCount();
@@ -423,7 +543,7 @@ document.getElementById( "add" ).addEventListener( "click", async ( e ) =>
 			);
 			if( ! mDirOrder.includes( id ) ){
 				mDirOrder.push( id );
-				setLocalStorage( "dir-order", mDirOrder );
+				setLocalStorage( "workspace-sort", [ mDirOrder, mCurrentWorkspace ] );
 			}
 		} catch( e ){
 			console.error( e );
@@ -454,24 +574,7 @@ document.getElementById( "delete-ok" ).addEventListener( "click", async ( e ) =>
 	add_button.disabled   = true;
 
 	try {
-		mAddImageState.abortCtrl?.abort();
-		mThumbState.abortCtrl?.abort();
-
-		const results = await Promise.allSettled( [
-			mImageTile.waitForParseImages(),
-			mImageTile.waitForCreateThumbnails()
-		] );
-
-		results.forEach( ( e ) => {
-			if( e.status === "rejected" && e.reason.name !== "AbortError" ){
-				console.error( e.reason );
-			}
-		} );
-
-		mAddImageState.queue.length = 0;
-
-		mImageTile.clear();
-		update_status();
+		await close_workspace();
 		
 		localStorage.clear();
 		await mIndexedDbHash.clearDbAsync();
@@ -550,7 +653,7 @@ document.getElementById( "rebuild-abort" ).addEventListener( "click", async () =
 } );
 
 document.getElementById( "sort" ).addEventListener( "click", () => {
-	if( mDirOrder ) mDraftOrder = [ ...mDirOrder ];
+	if(mDirOrder ) mDraftOrder = [ ...mDirOrder ];
 	render_sort_list();
 	document.getElementById( "sort-modal" ).showModal();
 } );
@@ -583,7 +686,7 @@ document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
 
 	try{
 		mDirOrder = mDraftOrder;
-		setLocalStorage( "dir-order", mDirOrder );
+		setLocalStorage( "workspace-sort", [ mDirOrder, mCurrentWorkspace ] );
 		mImageTile.reorderGroups( mDirOrder );
 		resize_tiling();
 
@@ -601,14 +704,16 @@ document.getElementById( "theme" ).addEventListener( "click", () => {
 } );
 
 document.addEventListener( "DOMContentLoaded", async () => {
+	apply_theme( getLocalStorage( "theme" ) );
+
 	mIndexedDbHash.addEventListener( "idh_upgrade", () => {
 		mNotification.show( "ギャラリーが初期化されました。", true );
 	} );
 
-	if( getLocalStorage( "clear-db" ) ){
-		setLocalStorage( "clear-db", false );
-		mImageTile.clearThumbnailsAsync();
-	}
+	//if( getLocalStorage( "clear-db" ) ){
+	//	setLocalStorage( "clear-db", false );
+	//	mImageTile.clearThumbnailsAsync();
+	//}
 
 	const scroll_y = getLocalStorage( "scroll-pos" );
 	const restore_position = setInterval( () => {
@@ -644,7 +749,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		mNotification.show( `フォルダ "${e.detail.dir.name}" は既にギャラリーに追加されています。` );
 		delete mDirs[e.detail.id];
 		mDirOrder = mDirOrder.filter( ( id ) => id !== e.detail.id );
-		setLocalStorage( "dir-order", mDirOrder );
+		setLocalStorage( "workspaces-sort", mCurrentWorkspace );
 		await mIndexedDbHash.removeDataAsync( "dirs", [ e.detail.id ] ).catch( ( e ) => {
 			console.error( e );
 		} );
@@ -658,7 +763,23 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.image.fileHandle.name}` );
 	} );
 
-	apply_theme( getLocalStorage( "theme" ) );
+	const popup_buttons = document.querySelectorAll( ".popup-menu-button" );
+	document.addEventListener( "click", ( e ) => {
+		const button = e.target.closest( ".popup-menu-button" );
+
+		popup_buttons.forEach( ( p ) => {
+			if( p === button ) return;
+
+			const popup_menu = document.getElementById( p.dataset.popupFor );
+			popup_menu.hidden = true;
+		} );
+
+		if( button?.dataset.popupFor ){
+			const menu = document.getElementById( button.dataset.popupFor );
+			menu.hidden = ! menu.hidden;
+		}
+	} );
+	
 
 	document.body.appendChild( mPicView.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
@@ -687,16 +808,33 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	observer.observe( mImageTile.getRootElement() );
 	
+	
+	mWorkspaces = getLocalStorage( "workspaces" );
+	let ws = getLocalStorage( "last-workspace" );
+	if( ! await open_workspace( ws ) ){
+		ws = null;
+		const ws_list = await mIndexedDbHash.getDbListAsync();
+		for( const fb_ws of ws_list ){
+			if( fb_ws.startsWith( mAppName ) ){
+				ws = fb_ws;
+			}
+		}
+		if( ws === null ) ws = create_workspace( "Workspace" );
+		if( ! await open_workspace( ws ) ){
+			throw new Error( "Failed to init db" );
+		}
+	}
+	mCurrentWorkspace = ws;
+
 	try{
 		mDirs = await mIndexedDbHash.loadDataAsync( "dirs" );
-		mDirOrder = getLocalStorage( "dir-order" );
 
 		const keys = Object.keys( mDirs );
 		if( keys.length !== mDirOrder.length ){
 			for( const key of keys ){
 				if( ! mDirOrder.includes( key ) ) mDirOrder.push( key )
 			}
-			setLocalStorage( "dir-order", keys );
+			setLocalStorage( "workspace-sort", [ mDirOrder, mCurrentWorkspace ] );
 		}
 
 		await mImageTile.loadThumbsFromDbAsync();

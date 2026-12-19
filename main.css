@@ -162,13 +162,13 @@ button {
 	}
 }
 
-header button {
+.icon-button {
 	font-size: 0;
 	background-repeat: no-repeat;
 	background-position: center;
 }
 
-header button::before {
+.icon-button::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -181,7 +181,7 @@ header button::before {
     background-color: var(--primary);
 }
 
-header button:hover::before {
+.icon-button:hover::before {
 	background-color: var(--accent-color-related);
 }
 
@@ -269,17 +269,18 @@ dialog p {
 #add {
 	anchor-name: --add-button;
 }
+
 #add::before {
     mask: url( "./icons/folderopen.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/folderopen.svg" ) center / contain no-repeat;
 }
-#sort::before {
-    mask: url( "./icons/sort.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./icons/sort.svg" ) center / contain no-repeat;
+#settings::before {
+    mask: url( "./icons/settings.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/settings.svg" ) center / contain no-repeat;
 }
-#reset::before {
-    mask: url( "./icons/reset.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./icons/reset.svg" ) center / contain no-repeat;
+#switch::before {
+    mask: url( "./icons/workspace.svg" ) center / contain no-repeat;
+    -webkit-mask: url( "./icons/workspace.svg" ) center / contain no-repeat;
 }
 
 #theme {
@@ -311,6 +312,25 @@ dialog p {
 #theme.theme-dark::before {
     mask: url( "./icons/moon.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/moon.svg" ) center / contain no-repeat;
+}
+
+.popup-menu-list {
+	position: fixed;
+	background-color: var(--bg-secondary);
+}
+
+.popup-menu-list button {
+	background-color: transparent;
+	padding: 0;
+	margin: 0;
+	width: 100%;
+	text-align: left;
+}
+
+.popup-menu-list ul {
+	margin: 0;
+	padding: 0;
+	list-style-type: none;
 }
 
 #gallery {
