@@ -1,17 +1,20 @@
 :root {
     --radius: 8px;
     
-    --theme:     light-dark(#fcfaf9, #222);
+    --theme: light-dark(#fcfaf9, #222);
 
-    --primary:   light-dark(#333, #ddd);
+    --primary: light-dark(#333, #ddd);
     --secondary: light-dark(#555, #bbb);
-    --tertiary:  light-dark(#888, #999);
-	--muted:     light-dark(#aaa, #888);
+    --tertiary: light-dark(#888, #999);
+	--muted: light-dark(#aaa, #888);
+	--warning: light-dark(#c44, #e77);
 
-    --bg-primary: light-dark(#eceae9, #333);
-    --bg-secondary: light-dark(#dedcd9, #3d3d3d);
+    --bg-primary:  light-dark(#eceae9, #333);
+    --bg-secondary: light-dark(#e0dedb, #3d3d3d);
 	--bg-tertiary: light-dark(#ceccc9, #444);
 	--bg-dark: light-dark(#e4e2de, #2d2d2d);
+	--bg-light: light-dark(#d0d0d0, #4c4c4c);
+	--bg-warning: light-dark(#e3cdcd, #544);
     --bg-backdrop: #00000066;
 
     --accent-color-primary: #3f6fc4;
@@ -57,7 +60,7 @@ html:has(dialog[open]) {
 }
 
 body {
-	font-family: -apple-system,BlinkMacSystemFont,segoe ui,Roboto,Oxygen,Ubuntu,Cantarell,open sans,helvetica neue,sans-serif;
+	font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen,Ubuntu,Cantarell,"Open Sans","Helvetica Neue",sans-serif;
  	margin: 0;
  	background: var(--theme);
  	color: var(--primary);
@@ -69,12 +72,12 @@ body {
 header {
   	position: sticky;
   	top: 0;
-  	z-index: 10;
   	display: flex;
   	align-items: center;
   	gap: 12px;
   	padding: 8px 12px;
   	background-color: var(--bg-primary);
+	z-index: 10;
 }
 
 main {
@@ -142,12 +145,35 @@ h1:hover {
 	color: var(--secondary);
 }
 
+input[type="text"] {
+	padding: 3px;
+	border-radius: var(--radius);
+	background-color: var(--primary);
+	color: var(--bg-primary);
+	border: none;
+}
+input[type="text"]:focus {
+	outline: 1px solid var(--accent-color-primary);
+}
+
+.icon {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	background-color: var(--accent-color-related);
+}
+
+#empty-guide {
+    mask: url("./icons/folderopen.svg") center / contain no-repeat;
+    -webkit-mask: url("./icons/folderopen.svg") center / contain no-repeat;
+}
+
 button {
 	position:relative;
   	height: 42px;
   	padding: 0 20px;
   	border: 2px solid transparent;
-  	border-radius: 6px;
+  	border-radius: var(--radius);
   	background-color: var(--bg-button);
   	color: var(--primary);
   	font: inherit;
@@ -206,7 +232,7 @@ button:not(:disabled):hover {
 dialog {
   	color: var(--primary);
   	border: 1px solid var(--accent-color-primary);
-	border-radius: 10px;
+	border-radius: var(--radius);
 	background-color: var(--bg-primary);
 	overscroll-behavior: contain;
 	/*min-width: 30%;*/
@@ -314,24 +340,105 @@ dialog p {
     -webkit-mask: url( "./icons/moon.svg" ) center / contain no-repeat;
 }
 
-.popup-menu-list {
-	position: fixed;
-	background-color: var(--bg-secondary);
+.popup-menu {
+	position: relative;
 }
 
-.popup-menu-list button {
+.popup-menu .popup-menu-list button {
+	position: relative;
+	font: inherit;
+	font-size: 0.9em;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", sans-serif;
 	background-color: transparent;
-	padding: 0;
+	padding: 0 8px 0 35px;
 	margin: 0;
 	width: 100%;
 	text-align: left;
 }
 
+.popup-menu .popup-menu-list button.popup-menu-item-critical {
+	color: var(--warning);
+}
+
+.popup-menu .popup-menu-list button:hover {
+	background-color: var(--bg-light);
+	color: var(--primary);
+}
+.popup-menu .popup-menu-list button.popup-menu-item-critical:hover {
+	background-color: var(--bg-warning);
+	color: var(--warning);
+}
+
+.popup-menu-list {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	width: max-content;
+	max-height: 80vh;
+	z-index: 20;
+	background-color: var(--bg-secondary);
+	border-radius: var(--radius);
+	border: 1px solid var(--bg-light);
+	padding: 8px 4px 8px 8px;
+	scrollbar-gutter: stable;
+	overflow-y: auto;
+}
+
 .popup-menu-list ul {
 	margin: 0;
-	padding: 0;
+	padding: 4px 0;
 	list-style-type: none;
+	border-top: 1px solid var(--bg-light);
+	min-width: 110px;
 }
+
+.popup-menu-list ul:first-child {
+	padding: 0;
+	border-top: none;
+}
+
+.popup-menu-list button:before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.5em;
+    width: 24px;
+    height: 24px;
+    background-color: transparent;
+}
+
+.menu-settings-sort button:before {
+	background-color: var(--tertiary);
+    mask: url("./icons/sort.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/sort.svg") center / contain no-repeat;
+
+}
+.menu-settings-ws-add button:before {
+	background-color: var(--tertiary);
+    mask: url("./icons/workspace-add.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/workspace-add.svg") center / contain no-repeat;
+
+}
+.menu-settings-ws-del button:before {
+	background-color: var(--warning);
+    mask: url("./icons/workspace-del.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/workspace-del.svg") center / contain no-repeat;
+
+}
+.menu-settings-trash button:before {
+	background-color: var(--warning);
+    mask: url("./icons/trash.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/trash.svg") center / contain no-repeat;
+
+}
+
+#menu-workspaces button:before {
+	background-color: var(--tertiary);
+    mask: url("./icons/workspace.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/workspace.svg") center / contain no-repeat;
+}
+
+
 
 #gallery {
 	display: flex;
@@ -342,7 +449,7 @@ dialog p {
 
 #gallery img {
 	background-color: var(--bg-primary);
-	border-radius:8px;
+	border-radius: var(--radius);
 	cursor: pointer;
 }
 
@@ -354,13 +461,13 @@ dialog p {
 
     position: absolute;
     position-anchor: --add-button;
-    position-area: bottom;
+    position-area: bottom span-right;
     margin-top: 12px;
 	align-items: center;
 	gap: 8px;
 
     background: var(--accent-color-primary);
-    border-radius: 8px;
+    border-radius: var(--radius);
     box-shadow: 0 2px 8px var(--bg-backdrop);
 
     width: max-content;
@@ -381,7 +488,6 @@ dialog p {
 	position-anchor: --add-button;
     position: absolute;
 	position-area: none;
-    left: 28px;
     bottom:100%;
     border: 8px solid transparent;
     border-bottom-color: var(--accent-color-primary);
@@ -417,7 +523,7 @@ dialog#policy-modal h1 {
 
 dialog#policy-modal div {
 	overflow: auto;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	background-color: var(--bg-dark);
 	padding-left: 15px;
 	padding-right: 15px;
@@ -497,7 +603,7 @@ dialog#sort-modal #sort-list {
 	list-style: none;
 	margin: 0;
 	padding: 8px;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	background-color: var(--theme);
 	overflow-y: auto;
 	flex: 1;
@@ -513,7 +619,7 @@ dialog#sort-modal .sort-item {
 	align-items: center;
 	gap: 8px;
 	padding: 6px 8px;
-	border-radius: 6px;
+	border-radius: var(--radius);
 	background-color: var(--bg-secondary);
 	border: 1px solid transparent;
 	cursor: grab;
@@ -591,7 +697,7 @@ dialog#sort-modal .sort-move-btn {
 dialog#sort-modal #sort-empty {
 	margin: 0;
 	padding: 28px 16px;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	background-color: var(--bg-secondary);
 	color: var(--secondary);
 	text-align: center;

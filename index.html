@@ -20,15 +20,12 @@
 			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-workspaces" id="switch" title="ワークスペースを切替">ワークスペースを切替</button>
 
 			<div class="popup-menu-list" id="menu-workspaces" hidden>
-				<ul class="popup-menu-items-row">
-					<li><button type="button">追加</button></li>
-				</ul>
-				<ul>
+				<ul id="menu-workspaces-items">
 					<li><button type="button">Workspace1</button></li>
 					<li><button type="button">Workspace2</button></li>
-				</ul>
-				<ul>
-					<li><button type="button">SUBMENU</button></li>
+					<li><button type="button">Workspace1</button></li>
+					<li><button type="button">Workspace2</button></li>
+					<li><button type="button">Workspace1</button></li>
 				</ul>
 			</div>
 		</div>
@@ -38,22 +35,25 @@
 
 			<div class="popup-menu-list" id="menu-settings" hidden>
 				<ul>
-					<li><button type="button" id="sort">並び替え</button></li>
+					<li class="menu-settings-sort"><button type="button" id="sort">並び替え</button></li>
 				</ul>
 				<ul>
-					<li><button type="button">ワークスペースをクリア</button></li>
-					<li><button type="button">ワークスペースを削除</button></li>
-					<li><button type="button">ワークスペースを再構築</button></li>
+					<li class="menu-settings-ws-add""><button type="button" id="workspace-create">新しいワークスペース</button></li>
+					<li><button type="button" id="workspace-rename">ワークスペースの名前を変更</button></li>
+					<li><button type="button" id="workspace-rebuild">ワークスペースを再構築</button></li>
 				</ul>
 				<ul>
-					<li><button type="button" id="reset" commandfor="delete-modal" command="show-modal">全データを初期化</button></li>
+					<li class="menu-settings-ws-del"><button type="button" id="workspace-remove" class="popup-menu-item-critical">ワークスペースを削除</button></li>
+				</ul>
+				<ul>
+					<li class="menu-settings-trash"><button type="button" id="reset" class="popup-menu-item-critical">全データを初期化</button></li>
 				</ul>
 			</div>
 		</div>
 	</header>
 
 	<main>
-		<div id="empty" hidden><img src="./icons/folderopen.svg" width="24" height="24" alt="フォルダを追加"> から画像フォルダを追加</div>
+		<div id="empty" hidden><span class="icon" id="empty-guide" title="フォルダを追加">フォルダを追加</span> から画像フォルダを追加</div>
 	</main>
 
 	<dialog id="policy-modal">
@@ -80,14 +80,6 @@
 		<p id="rebuild-desc">画像を再表示するにはアクセス許可が必要です。</p>
 		<button type="button" id="rebuild-ok" autofocus>承認して再表示</button>
 		<button type="button" id="rebuild-abort">中断</button>
-	</dialog>
-
-	<dialog id="delete-modal" class="alert">
-		<p>ギャラリーと設定をすべて初期化します。<br>この操作は取り消せません。</p>
-		<p>表示がおかしい場合は再構築を選択してください。</p>
-		<button type="button" id="delete-ok">OK</button>
-		<button type="button" commandfor="delete-modal" command="close" autofocus>キャンセル</button>
-		<button type="button" id="delete-reset">再構築</button>
 	</dialog>
 
 	<dialog id="sort-modal">

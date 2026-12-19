@@ -1,0 +1,154 @@
+export default class MessageDialog
+{
+	constructor()
+	{
+		this.busy    = false;
+		this.okEnter = false;
+
+		this.html = document.createRange().createContextualFragment( `
+			<dialog id="ConfirmDialog">
+				<div id="ConfirmDialog-message"></div>
+				<button type="button" id="ConfirmDialog-ok">OK</button>
+				<button type="button" id="ConfirmDialog-cancel" autofocus>キャンセル</button>
+			</dialog>
+		`);
+
+		this.domTree = {
+			root   : this.html.firstElementChild,
+			message: this.html.querySelector( "#ConfirmDialog-message" ),
+			ok     : this.html.querySelector( "#ConfirmDialog-ok" ),
+			cancel : this.html.querySelector( "#ConfirmDialog-cancel" )
+		};
+
+		this.domTree.root.addEventListener( "cancel", ( e ) => {
+			if( this.busy ) e.preventDefault();
+		} );
+
+		this.domTree.root.addEventListener( "keydown", ( e ) => {
+			if( ! this.okEnter ) return;
+			
+			if( ! e.isComposing && e.key === "Enter" ){
+				this.domTree.ok.click();
+			}
+		} );
+	}
+
+	getRootElement()
+	{
+		return this.domTree.root;
+	}
+
+	#prepareToShow( messages, class_name )
+	{
+		this.domTree.root.className = class_name;
+
+		if( ! Array.isArray( messages ) ) messages = [ messages ];
+
+		const fragment = document.createDocumentFragment();
+
+		for( const node of messages ){
+			if( node === null || node === undefined ){
+				continue;
+			} else if( typeof node === "string" ){
+				const p = document.createElement( "p" );
+				p.textContent = node;
+				fragment.appendChild( p );
+			} else{
+				fragment.appendChild( node );
+			}
+		}
+
+		this.domTree.message.replaceChildren( fragment );
+
+		this.domTree.cancel.hidden = false;
+
+		this.domTree.ok.disabled     = false;
+		this.domTree.cancel.disabled = false;
+
+		this.domTree.ok.autofocus     = false;
+		this.domTree.cancel.autofocus = false;
+
+		return messages;
+	}
+
+	message( messages, class_name )
+	{
+		messages = this.#prepareToShow( messages, class_name );
+
+		this.domTree.cancel.hidden = true;
+
+		this.domTree.ok.autofocus = true;
+
+		return new Promise( ( resolve ) => {
+			const ok = () => {
+				this.domTree.root.close();
+			};
+
+			this.domTree.root.addEventListener( "close", () => {
+				this.domTree.ok.removeEventListener( "click", ok );
+				resolve( true );
+			}, { once: true } );
+
+			this.domTree.ok.addEventListener( "click", ok );
+
+			this.domTree.root.showModal();
+		} );
+	}
+
+	confirm( messages, class_name = "", options = {} )
+	{
+		messages = this.#prepareToShow( messages, class_name );
+
+		if( options.focus !== "none" ){
+			if( options.focus === "ok" ){
+				this.domTree.ok.autofocus = true;
+			} else{
+				this.domTree.cancel.autofocus = true;
+			}
+		}
+
+		return new Promise( ( resolve ) => {
+			const ok = async () => {
+				const ok_enter = this.okEnter;
+				this.okEnter = false;
+				try{
+					if( options.handler ){
+						this.busy = true;
+						const r = await options.handler( messages );
+						this.busy = false;
+
+						if( ! r ){
+							this.okEnter = ok_enter;
+							return;
+						}
+					}
+					this.domTree.root.close( "ok" );
+				} catch( e ){
+					console.error( e );
+				}
+			};
+			const cancel = () => {
+				this.domTree.root.close( "cancel" );
+			}
+
+			this.domTree.root.addEventListener( "close", () => {
+				this.okEnter = false;
+
+				this.domTree.ok.disabled = true;
+				this.domTree.cancel.disabled = true;
+
+				this.domTree.ok.removeEventListener( "click", ok );
+				this.domTree.cancel.removeEventListener( "click", cancel );
+
+				resolve( this.domTree.root.returnValue === "ok" );
+			}, { once: true } );
+
+			if( options.enterToConfirm ) this.okEnter = true;
+
+			this.domTree.ok.addEventListener( "click", ok );
+			this.domTree.cancel.addEventListener( "click", cancel );
+
+			this.domTree.root.showModal();
+		} );
+	}
+}
