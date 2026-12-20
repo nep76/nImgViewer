@@ -1,102 +1,4 @@
-class ImageTileJob
-{
-	static EXIT = Symbol( "ExitMarker" );
-
-	#enqueue = {};
-	#working = {};
-	#running = {};
-
-	#abort   = null;
-	#queue   = [];
-	#alive   = 0;
-	#job     = null;
-
-	constructor()
-	{
-		this.#clearPromise( this.#enqueue );
-		this.#clearPromise( this.#working );
-		this.#clearPromise( this.#running );
-	}
-
-	#makePromise( ctx )
-	{
-		ctx.promise = new Promise( ( r ) => { ctx.resolve = r } );
-		return ctx.promise;
-	}
-
-	#clearPromise( ctx )
-	{
-		ctx.promise = null;
-		ctx.resolve = null;
-	}
-
-	async start()
-	{
-		this.#alive++;
-
-		if( this.#running.promise ) return;
-
-		this.#makePromise( this.#running );
-		this.#makePromise( this.#working );
-
-		this.#abort   = new AbortController();
-
-		while( ! this.#abort.signal.aborted ){
-			const data = this.#queue.shift();
-
-			if( data === undefined ){
-				this.#working.resolve();
-				this.#clearPromise( this.#working );
-				await this.#makePromise( this.#queue );
-				this.#makePromise( this.#working );
-				continue;
-			} else if( data === ImageTileJob.EXIT ){
-				this.#alive--;
-				if( ! this.#alive ) break;
-				continue;
-			}
-
-			await this.#job( data );
-		}
-
-		if( this.#working.resolve ){
-			this.#working.resolve();
-		}
-		this.#clearPromise( this.#working );
-
-		this.#running.resolve();
-		this.#clearPromise( this.#running );
-	}
-
-	job( cb )
-	{
-		this.#job = cb;
-	}
-
-	abort()
-	{
-		this.#abort?.abort();
-	}
-
-	enqueue( data )
-	{
-		this.#queue.push( data );
-		if( this.#queue.resolve ){
-			this.#queue.resolve();
-			this.#queue.resolve = null;
-		}
-	}
-
-	isWorking()
-	{
-		return this.#working.promise;
-	}
-
-	isRunning()
-	{
-		return this.#running.promise;
-	}
-}
+import Pipeline from "./Pipeline.js";
 
 export default class ImageTile
 {
@@ -119,12 +21,9 @@ export default class ImageTile
 		this.thumbWorkerPromise = null;
 
 		this.job = {
-			findImages: new ImageTileJob(),
-			loadImage : new ImageTileJob(),
+			findImages: new Pipeline( ( data, signal ) => this.#jobFindImages( data, signal ) ),
+			loadImage : new Pipeline( ( data, signal ) => this.#jobLoadImage( data, signal ) ),
 		};
-
-		this.job.findImages.job( ( data ) => this.#jobFindImages( data ) );
-		this.job.loadImage.job( ( data ) => this.#jobLoadImage( data ) );
 
 		this.#init();
     }
@@ -164,12 +63,6 @@ export default class ImageTile
 	{
 		const [dir_handle, gid, signal] = data;
 
-		if( signal?.aborted || dir_handle === null ){
-			this.job.findImages.enqueue( ImageTileJob.EXIT );
-			this.job.loadImage.enqueue( [ null, signal ] );
-			return;
-		}
-
 		const new_images = [];
 		const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
 
@@ -195,17 +88,12 @@ export default class ImageTile
 			}
 		} ) );
 
-		this.job.loadImage.enqueue( [ new_images, signal ] );
+		this.job.loadImage.post( [ new_images, signal ] );
 	}
 
 	async #jobLoadImage( data )
 	{
 		const [images, signal] = data;
-
-		if( signal?.aborted || images === null ){
-			this.job.loadImage.enqueue( ImageTileJob.EXIT );
-			return;
-		}
 
 		const maxjobs = Math.min( navigator.hardwareConcurrency || 4, 6 );
 		let thumbdb = {};
@@ -713,13 +601,9 @@ export default class ImageTile
 
     addImagesByDirHandles( dirs, signal )
     {
-		this.job.findImages.start();
-		this.job.loadImage.start();
-
 		for( const dir of dirs ){
-			this.job.findImages.enqueue( [ dir[0], dir[1], signal ] );
+			this.job.findImages.post( [ dir[0], dir[1], signal ] );
 		}
-		this.job.findImages.enqueue( [ null, null, signal ] );
     }
 
 	async cleanupThumbnailsAsync()
@@ -743,8 +627,8 @@ export default class ImageTile
 
 	waitForParseImages()
 	{
-		const find_images = this.job.findImages.isRunning();
-		const load_image  = this.job.loadImage.isRunning();
+		const find_images = this.job.findImages.isBusy();
+		const load_image  = this.job.loadImage.isBusy();
 
 		if( find_images || load_image ){
 			return Promise.all( [ find_images, load_image ] );
