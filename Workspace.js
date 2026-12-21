@@ -87,7 +87,7 @@ export default class Workspace
 		if( this.#state.isOpened ){
 			throw new Error ( "This workspace has been opened." );
 		}
-		
+
 		this.#state.isOpened = new AbortController();
 
 		let load_thumbs;
@@ -177,11 +177,11 @@ export default class Workspace
 	{
 		const dirs = [];
 
-		for( const key of this.#dirOrder ){
+		for( const key of this.#state.restoreOrder ){
 			dirs.push( { dirHandle: this.#state.restoreDirs[key].dirHandle } );
 		}
-
-		return this.checkPermission( dirs );
+		
+		return dirs;
 	}
 
 	// { dirHandle: DIR_HANDLE, ... }
