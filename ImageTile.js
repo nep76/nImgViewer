@@ -602,7 +602,7 @@ export default class ImageTile
     addImagesByDirHandles( dirs, signal )
     {
 		for( const dir of dirs ){
-			this.job.findImages.post( [ dir[0], dir[1], signal ] );
+			this.job.findImages.post( [ dir.dirHandle, dir.gid, signal ] );
 		}
     }
 

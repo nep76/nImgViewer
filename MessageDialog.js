@@ -1,23 +1,30 @@
 export default class MessageDialog
 {
-	constructor()
+	constructor( id = "ConfirmDialog", dialog )
 	{
 		this.busy    = false;
 		this.okEnter = false;
 
-		this.html = document.createRange().createContextualFragment( `
-			<dialog id="ConfirmDialog">
-				<div id="ConfirmDialog-message"></div>
-				<button type="button" id="ConfirmDialog-ok">OK</button>
-				<button type="button" id="ConfirmDialog-cancel" autofocus>キャンセル</button>
-			</dialog>
-		`);
+		let root;
+		if( dialog ){
+			this.html = dialog;
+			root      = dialog;
+		} else{
+			this.html = document.createRange().createContextualFragment( `
+				<dialog id="${id}}">
+					<div id="${id}-message"></div>
+					<button type="button" id="${id}-ok">OK</button>
+					<button type="button" id="${id}-cancel" autofocus>キャンセル</button>
+				</dialog>
+			`);
+			root = this.html.firstElementChild;
+		}
 
 		this.domTree = {
-			root   : this.html.firstElementChild,
-			message: this.html.querySelector( "#ConfirmDialog-message" ),
-			ok     : this.html.querySelector( "#ConfirmDialog-ok" ),
-			cancel : this.html.querySelector( "#ConfirmDialog-cancel" )
+			root   : root,
+			message: this.html.querySelector( `#${id}-message` ) ?? null,
+			ok     : this.html.querySelector( `#${id}-ok` ),
+			cancel : this.html.querySelector( `#${id}-cancel` )
 		};
 
 		this.domTree.root.addEventListener( "cancel", ( e ) => {
@@ -40,25 +47,25 @@ export default class MessageDialog
 
 	#prepareToShow( messages, class_name )
 	{
-		this.domTree.root.className = class_name;
+		if( class_name ) this.domTree.root.className = class_name;
 
-		if( ! Array.isArray( messages ) ) messages = [ messages ];
+		if( messages ){
+			if( ! Array.isArray( messages ) ) messages = [ messages ];
 
-		const fragment = document.createDocumentFragment();
-
-		for( const node of messages ){
-			if( node === null || node === undefined ){
-				continue;
-			} else if( typeof node === "string" ){
-				const p = document.createElement( "p" );
-				p.textContent = node;
-				fragment.appendChild( p );
-			} else{
-				fragment.appendChild( node );
+			const fragment = document.createDocumentFragment();
+			for( const node of messages ){
+				if( node === null || node === undefined ){
+					continue;
+				} else if( typeof node === "string" ){
+					const p = document.createElement( "p" );
+					p.textContent = node;
+					fragment.appendChild( p );
+				} else{
+					fragment.appendChild( node );
+				}
 			}
+			this.domTree.message.replaceChildren( fragment );
 		}
-
-		this.domTree.message.replaceChildren( fragment );
 
 		this.domTree.cancel.hidden = false;
 
@@ -109,6 +116,9 @@ export default class MessageDialog
 
 		return new Promise( ( resolve ) => {
 			const ok = async () => {
+				this.domTree.ok.disabled = true;
+				this.domTree.cancel.disabled = true;
+
 				const ok_enter = this.okEnter;
 				this.okEnter = false;
 				try{
@@ -118,6 +128,9 @@ export default class MessageDialog
 						this.busy = false;
 
 						if( ! r ){
+							this.domTree.ok.disabled = false;
+							this.domTree.cancel.disabled = false;
+
 							this.okEnter = ok_enter;
 							return;
 						}
@@ -133,9 +146,6 @@ export default class MessageDialog
 
 			this.domTree.root.addEventListener( "close", () => {
 				this.okEnter = false;
-
-				this.domTree.ok.disabled = true;
-				this.domTree.cancel.disabled = true;
 
 				this.domTree.ok.removeEventListener( "click", ok );
 				this.domTree.cancel.removeEventListener( "click", cancel );

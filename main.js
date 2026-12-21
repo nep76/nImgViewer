@@ -1,13 +1,14 @@
 import Workspace from "./Workspace.js";
 import PicView from "./PicView.js";
 import ToastNotification from "./ToastNotification.js";
-import ConfirmDialog from "./MessageDialog.js";
+import MessageDialog from "./MessageDialog.js";
 
-const mAppName = "nImgViewer";
+const mAppName     = "nImgViewer";
+const mDirPickerParams = [ `${mAppName}-read`, "pictures" ];
 
 const mPicView       = new PicView();
 const mNotification  = new ToastNotification();
-const mDialog        = new ConfirmDialog();
+const mDialog        = new MessageDialog();
 
 const mHook = new WeakMap();
 
@@ -112,6 +113,85 @@ function compare_dir_name( a, b, asc = true )
 async function resize_tiling()
 {
 	await mWorkspace.reCalcTiling();
+}
+
+async function request_permission( message, dirs )
+{
+	let r = true;
+	let denied_dirs = await mWorkspace.checkPermission( dirs );
+	while( denied_dirs.length ){
+		r = await mDialog.confirm(
+			[ message, `あと ${denied_dirs.length} フォルダ` ],
+			"alert", 
+			{
+				handler: async () => {
+					denied_dirs = await mWorkspace.requestPermission( denied_dirs );
+					return true;
+				}
+			} 
+		);
+		if( ! r ) break;
+	}
+	return r;
+}
+
+async function render_multipick_list( rootdir )
+{
+	if( ! rootdir ) return;
+
+	const multipick_dialog = new MessageDialog( "multipick-modal", document.getElementById( "multipick-modal" ) );
+	const multipick_list   = document.getElementById( "multipick-list" );
+	const multipick_dirs   = [];
+	const target_dirs      = [];
+
+	const fragment = document.createDocumentFragment();
+
+	let index = 0;
+	for await ( const dir_entry of rootdir.entries() ){
+		if( dir_entry[1].kind !== "directory" ) continue;
+		
+		const entry = [
+			document.createElement( "li" ),
+			document.createElement( "label" ),
+			document.createElement( "input" ),
+			document.createTextNode( dir_entry[0] ),
+		];
+		entry[1].className = "checkbox-toggle";
+
+		entry[2].type = "checkbox";
+		entry[2].dataset.multipickIndex = index++;
+		
+		entry[0].appendChild( entry[1] );
+		entry[1].append( entry[2], entry[3] );
+
+		fragment.appendChild( entry[0] );
+
+		multipick_dirs.push( dir_entry[1] );
+	}
+	multipick_list.replaceChildren( fragment );
+
+	if( ! multipick_dirs.length ){
+		mDialog.message(
+			[
+				"指定された場所に追加できるフォルダが見つかりません。",
+				"特定のフォルダを追加する場合は「フォルダを追加」を使用してください。"
+			],
+			"alert"
+		);
+		return;
+	} else if( ! await multipick_dialog.confirm() ){
+		return;
+	}
+
+	const targets = multipick_list.querySelectorAll( 'input[type="checkbox"]:checked' );
+	for( const target of targets ){
+		const di = parseInt( target.dataset.multipickIndex, 10 );
+		target_dirs.push( { dirHandle: multipick_dirs[di], gid: crypto.randomUUID() } );
+	}
+	if( ! await request_permission( "フォルダへのアクセス許可が必要です。", target_dirs ) ){
+		return;
+	}
+	await mWorkspace.adds( target_dirs );
 }
 
 function render_sort_list( focus_gid = null, focus_direction = null )
@@ -392,12 +472,16 @@ document.getElementById( "policy-ok" ).addEventListener( "click", () => {
 	setLocalStorage( "policy-ok", true );
 } );
 
-document.getElementById( "add" ).addEventListener( "click", async () => {
-	await mWorkspace.addByFilePicker();
+document.getElementById( "add-single" ).addEventListener( "click", async () => {
+	await mWorkspace.add( await mWorkspace.getDirByFilePicker( ...mDirPickerParams ) );
+} );
+
+document.getElementById( "add-multi" ).addEventListener( "click", async () => {
+	await render_multipick_list( await mWorkspace.getDirByFilePicker( ...mDirPickerParams ) );
 } );
 
 document.getElementById( "reset" ).addEventListener( "click", async () => {
-	await mDialog.confirm(
+	const r = await mDialog.confirm(
 		document.createRange().createContextualFragment( `
 			<p>すべての設定とワークスペースを初期化します。<br>この操作は取り消せません。</p>
 			<p>表示がおかしい場合は再構築を選択してください。</p>
@@ -428,13 +512,15 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 		}
 	);
 
-	await mDialog.message(
-		document.createRange().createContextualFragment( `
-			<p>すべての設定が削除されました。<br>アプリケーションを今後使用しない場合は、このままタブまたはウィンドウを閉じてください。</p>
-			<p>OKボタンを押すか、ページを再読み込み、または再アクセスすると、初期データが作成されます。</p>
-		`), "alert" );
+	if( r ){
+		await mDialog.message(
+			document.createRange().createContextualFragment( `
+				<p>すべての設定が削除されました。<br>アプリケーションを今後使用しない場合は、このままタブまたはウィンドウを閉じてください。</p>
+				<p>OKボタンを押すか、ページを再読み込み、または再アクセスすると、初期データが作成されます。</p>
+			`), "alert" );
 
-	await open_workspace();
+		await open_workspace();
+	}
 } );
 
 document.getElementById( "workspace-rebuild" ).addEventListener( "click", async () => {
@@ -449,7 +535,13 @@ document.getElementById( "workspace-rebuild" ).addEventListener( "click", async 
 	}
 } );
 
-document.getElementById( "sort" ).addEventListener( "click", () => {
+document.getElementById( "sort" ).addEventListener( "click", async () => {
+	//TODO
+	if( mWorkspace.isTiling() ){
+		mDialog.message( [ "画像配置中にソートするとバグるので一時封鎖中です。(修正予定)", "しばらくお待ちください。" ], "alert" );
+		return;
+	}
+
 	mDraftOrder = [ ...mWorkspace.order() ];
 	render_sort_list();
 	document.getElementById( "sort-modal" ).showModal();
@@ -468,10 +560,6 @@ document.getElementById( "sort-name-desc" ).addEventListener( "click", () => {
 document.getElementById( "sort-reverse" ).addEventListener( "click", () => {
 	mDraftOrder.reverse();
 	render_sort_list();
-} );
-
-document.getElementById( "sort-cancel" ).addEventListener( "click", () => {
-	document.getElementById( "sort-modal" ).close();
 } );
 
 document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
@@ -575,21 +663,6 @@ async function open_workspace( ws_id )
 
 	await mWorkspace.open( sort_order );
 
-	// 登録ディレクトリのアクセス許可をチェック
-	let denied_dirs;
-	while( ( denied_dirs = await mWorkspace.checkPermission() ).length ){
-		if( ! await mDialog.confirm( "画像を再表示するにはアクセス許可が必要です。", "alert" ) ){
-			mWorkspace.close();
-			return;
-		}
-		while( ( denied_dirs = await mWorkspace.requestPermission( denied_dirs ) ).length ){
-			if( ! await mDialog.confirm( `あと ${denied_dirs.length} フォルダの許可が必要です。`, "alert" ) ){
-				mWorkspace.close();
-				return;
-			}
-		}
-	}
-
 	setLocalStorage( "last-workspace", ws );
 
 	// イベントハンドラ
@@ -644,11 +717,16 @@ async function open_workspace( ws_id )
 	} )() );
 	observer.observe( mWorkspace.getRootElement() );
 
+	// 登録ディレクトリのアクセス許可をチェック
+	const denied_dirs = await mWorkspace.prepareToLoad();
+	if( ! await request_permission( "画像を再表示するにはアクセス許可が必要です。", denied_dirs ) ){
+		mWorkspace.close();
+		return;
+	}
+
 	// DOMを追加して画像をロード
 	document.querySelector( "main" ).appendChild( mWorkspace.getRootElement() );
-	await mWorkspace.load( mWorkspaceStore[mWorkspace.id].scrollPos );
-
-	update_status();
+	if( ! await mWorkspace.load( mWorkspaceStore[mWorkspace.id].scrollPos ) ) update_status();
 }
 
 document.addEventListener( "DOMContentLoaded", async () => {

@@ -130,7 +130,7 @@ h1 {
 	cursor: pointer;
 }
 
-h1:before {
+h1::before {
 	content: "";
 	display: inline-block;
 	width:24px;
@@ -211,6 +211,35 @@ button {
 	background-color: var(--accent-color-related);
 }
 
+.checkbox-toggle:has(input[type="checkbox"]) {
+	display: block;
+	border-radius: var(--radius);
+	background-color: var(--bg-secondary);
+	text-align: left;
+	padding: 12px;
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:checked) {
+	background-color: var(--accent-color-primary);
+	color: var(--accent-color-related);
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:focus-visible) {
+    outline: 2px solid var(--accent-color-primary);
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:not(:checked)):hover {
+	background-color: var(--bg-tertiary);
+}
+
+.checkbox-toggle input[type="checkbox"] {
+	opacity: 0;
+	margin: 0;
+	padding: 0;
+	width: 1px;
+	height: 1px;
+}
+
 button:focus {
 	border: 2px solid var(--accent-color-primary);
 	background-color: var(--bg-button);
@@ -237,6 +266,8 @@ dialog {
 	overscroll-behavior: contain;
 	/*min-width: 30%;*/
 	text-align: center;
+	max-height: 80vh;
+	max-width: 90vw;
 
 	opacity: 0;
 	transform: translateY(5px);
@@ -285,6 +316,18 @@ dialog.alert::before {
 
     mask: url( "./icons/alert.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/alert.svg" ) center / contain no-repeat;
+}
+
+dialog .dialog-actions {
+	display: flex;
+	justify-content: center;
+	gap: 10px;
+	margin-top: 15px;
+}
+
+dialog h2 {
+	margin: 0;
+	font-size: 18px;
 }
 
 dialog p {
@@ -350,7 +393,7 @@ dialog p {
 	font-size: 0.9em;
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", sans-serif;
 	background-color: transparent;
-	padding: 0 8px 0 35px;
+	padding: 0 8px;
 	margin: 0;
 	width: 100%;
 	text-align: left;
@@ -360,16 +403,12 @@ dialog p {
 	color: var(--warning);
 }
 
-.popup-menu .popup-menu-list button:hover {
-	background-color: var(--bg-light);
-	color: var(--primary);
-}
 .popup-menu .popup-menu-list button.popup-menu-item-critical:hover {
 	background-color: var(--bg-warning);
 	color: var(--warning);
 }
 
-.popup-menu-list {
+.popup-menu .popup-menu-list {
 	position: absolute;
 	top: 100%;
 	left: 0;
@@ -384,7 +423,7 @@ dialog p {
 	overflow-y: auto;
 }
 
-.popup-menu-list ul {
+.popup-menu .popup-menu-list ul {
 	margin: 0;
 	padding: 4px 0;
 	list-style-type: none;
@@ -392,53 +431,72 @@ dialog p {
 	min-width: 110px;
 }
 
-.popup-menu-list ul:first-child {
+.popup-menu  .popup-menu-list ul:first-child {
 	padding: 0;
 	border-top: none;
 }
 
-.popup-menu-list button:before {
+.popup-menu  .popup-menu-list button {
+	display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.popup-menu-list button::before{
     content: "";
-    position: absolute;
-    left: 0;
-    top: 0.5em;
+    display: inline-block;
     width: 24px;
     height: 24px;
     background-color: transparent;
 }
 
-.menu-settings-sort button:before {
+.popup-menu .popup-menu-list button:hover {
+	background-color: var(--bg-light);
+	color: var(--primary);
+}
+
+.menu-settings-sort button::before {
 	background-color: var(--tertiary);
     mask: url("./icons/sort.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/sort.svg") center / contain no-repeat;
 
 }
-.menu-settings-ws-add button:before {
+.menu-settings-ws-add button::before {
 	background-color: var(--tertiary);
     mask: url("./icons/workspace-add.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/workspace-add.svg") center / contain no-repeat;
 
 }
-.menu-settings-ws-del button:before {
+.menu-settings-ws-del button::before {
 	background-color: var(--warning);
     mask: url("./icons/workspace-del.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/workspace-del.svg") center / contain no-repeat;
 
 }
-.menu-settings-trash button:before {
+.menu-settings-trash button::before {
 	background-color: var(--warning);
     mask: url("./icons/trash.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/trash.svg") center / contain no-repeat;
 
 }
 
-#menu-workspaces button:before {
+#menu-workspaces button::before {
 	background-color: var(--tertiary);
     mask: url("./icons/workspace.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/workspace.svg") center / contain no-repeat;
 }
 
+#menu-add #add-single::before {
+	background-color: var(--tertiary);
+    mask: url("./icons/folderopen.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/folderopen.svg") center / contain no-repeat;
+}
 
+#menu-add #add-multi::before {
+	background-color: var(--tertiary);
+    mask: url("./icons/folders.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/folders.svg") center / contain no-repeat;
+}
 
 #gallery {
 	display: flex;
@@ -462,7 +520,7 @@ dialog p {
     position: absolute;
     position-anchor: --add-button;
     position-area: bottom span-right;
-    margin-top: 12px;
+    margin-top: 22px;
 	align-items: center;
 	gap: 8px;
 
@@ -471,7 +529,6 @@ dialog p {
     box-shadow: 0 2px 8px var(--bg-backdrop);
 
     width: max-content;
-	z-index: 10;
 	animation: bounce 2s ease-in-out infinite;
 
 	@media (prefers-reduced-motion: reduce) {
@@ -499,7 +556,7 @@ span#status {
 	font-family: Verdana, Geneva, Tahoma, sans-serif;
 }
 
-dialog#policy-modal {
+#policy-modal {
 	width: 100%;
 	max-width: 630px;
 	text-align: left;
@@ -509,11 +566,11 @@ dialog#policy-modal {
 	padding-left: 16px;
 }
 
-dialog#policy-modal:open {
+#policy-modal:open {
 	display: flex;
 }
 
-dialog#policy-modal h1 {
+#policy-modal h1 {
 	position: relative;
 	right: auto;
 	color: var(--secondary);
@@ -521,7 +578,7 @@ dialog#policy-modal h1 {
 	cursor: auto;
 }
 
-dialog#policy-modal div {
+#policy-modal div {
 	overflow: auto;
 	border-radius: var(--radius);
 	background-color: var(--bg-dark);
@@ -531,13 +588,13 @@ dialog#policy-modal div {
 	margin: 5px auto;
 }
 
-dialog#policy-modal button {
+#policy-modal button {
 	display: block;
 	margin-left: auto;
 	margin-right: auto;
 }
 
-dialog#policy-modal h2 {
+#policy-modal h2 {
 	font-size: medium;
 	border-bottom: 1px solid var(--muted);
 	color: var(--secondary);
@@ -545,13 +602,13 @@ dialog#policy-modal h2 {
 	margin-bottom: 5px;
 }
 
-dialog#policy-modal ul {
+#policy-modal ul {
 	font-size: smaller;
 	padding-left: 1.5em;
 	margin-top: 0;
 }
 
-dialog#policy-modal ul li {
+#policy-modal ul li {
 	padding: 3px 2px;
 	margin-bottom: 2px;
 	color: var(--tertiary);
@@ -559,13 +616,13 @@ dialog#policy-modal ul li {
 	line-break: strict;
 }
 
-dialog#policy-modal ul li strong {
+#policy-modal ul li strong {
 	font-weight: normal;
 	color: var(--primary);
 }
 
 
-dialog#sort-modal {
+#sort-modal {
 	width: min(92vw, 480px);
 	max-height: 85vh;
 	padding: 20px;
@@ -574,32 +631,27 @@ dialog#sort-modal {
 	gap: 12px;
 }
 
-dialog#sort-modal:open {
+#sort-modal:open {
 	display: flex;
 }
 
-dialog#sort-modal h2 {
-	margin: 0;
-	font-size: 18px;
-}
-
-dialog#sort-modal .sort-desc {
+#sort-modal .sort-desc {
 	margin: 0;
 }
 
-dialog#sort-modal .sort-toolbar {
+#sort-modal .sort-toolbar {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 }
 
-dialog#sort-modal .sort-toolbar button {
+#sort-modal .sort-toolbar button {
 	height: 32px;
 	padding: 0 12px;
 	font-size: 12px;
 }
 
-dialog#sort-modal #sort-list {
+#sort-modal #sort-list {
 	list-style: none;
 	margin: 0;
 	padding: 8px;
@@ -614,7 +666,7 @@ dialog#sort-modal #sort-list {
 	gap: 6px;
 }
 
-dialog#sort-modal .sort-item {
+#sort-modal .sort-item {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -626,25 +678,25 @@ dialog#sort-modal .sort-item {
 	user-select: none;
 }
 
-dialog#sort-modal .sort-item:hover {
+#sort-modal .sort-item:hover {
 	background-color: var(--bg-tertiary);
 	border-color: var(--accent-color-primary);
 }
 
-dialog#sort-modal .sort-item.dragging {
+#sort-modal .sort-item.dragging {
 	opacity: 0.45;
 	cursor: grabbing;
 }
 
-dialog#sort-modal .sort-item.drag-over-top {
+#sort-modal .sort-item.drag-over-top {
 	box-shadow: inset 0 2px 0 var(--accent-color-primary);
 }
 
-dialog#sort-modal .sort-item.drag-over-bottom {
+#sort-modal .sort-item.drag-over-bottom {
 	box-shadow: inset 0 -2px 0 var(--accent-color-primary);
 }
 
-dialog#sort-modal .sort-handle {
+#sort-modal .sort-handle {
 	color: var(--tertiary);
 	font-size: 14px;
 	line-height: 1;
@@ -652,7 +704,7 @@ dialog#sort-modal .sort-handle {
 	flex-shrink: 0;
 }
 
-dialog#sort-modal .sort-order {
+#sort-modal .sort-order {
 	min-width: 22px;
 	text-align: center;
 	font-size: 12px;
@@ -661,7 +713,7 @@ dialog#sort-modal .sort-order {
 	flex-shrink: 0;
 }
 
-dialog#sort-modal .sort-name {
+#sort-modal .sort-name {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
@@ -671,7 +723,7 @@ dialog#sort-modal .sort-name {
 	color: var(--primary);
 }
 
-dialog#sort-modal .sort-count {
+#sort-modal .sort-count {
 	font-size: 12px;
 	color: var(--secondary);
 	background-color: var(--bg-dark);
@@ -680,13 +732,13 @@ dialog#sort-modal .sort-count {
 	flex-shrink: 0;
 }
 
-dialog#sort-modal .sort-move-group {
+#sort-modal .sort-move-group {
 	display: flex;
 	gap: 4px;
 	flex-shrink: 0;
 }
 
-dialog#sort-modal .sort-move-btn {
+#sort-modal .sort-move-btn {
 	width: 30px;
 	height: 30px;
 	padding: 0;
@@ -694,7 +746,7 @@ dialog#sort-modal .sort-move-btn {
 	line-height: 1;
 }
 
-dialog#sort-modal #sort-empty {
+#sort-modal #sort-empty {
 	margin: 0;
 	padding: 28px 16px;
 	border-radius: var(--radius);
@@ -704,10 +756,48 @@ dialog#sort-modal #sort-empty {
 	font-size: 14px;
 }
 
-dialog#sort-modal .sort-actions {
+#multipick-modal {
 	display: flex;
-	justify-content: center;
-	gap: 10px;
-	margin-top: 4px;
+    flex-direction: column;
 }
+
+#multipick-modal #multipick-list {
+	overflow: auto;
+	border-radius: var(--radius);
+	background-color: var(--theme);
+	margin: 0;
+	padding: 0;
+	list-style-type: none;
+	border: 1px solid var(--theme);
+}
+
+#multipick-modal #multipick-list li {
+	margin: 4px;
+}
+
+#multipick-modal #multipick-list li label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#multipick-modal #multipick-list li label::before {
+    content: "";
+	display: inline-block;
+    width: 24px;
+    height: 24px;
+	flex-shrink: 0;
+    background-color: transparent;
+}
+
+#multipick-modal #multipick-list li label::before {
+	background-color: var(--tertiary);
+    mask: url("./icons/folder.svg") center / contain no-repeat;
+	-webkit-mask: url("./icons/folder.svg") center / contain no-repeat;
+}
+
+#multipick-modal #multipick-list li label:has(input[type="checkbox"]:checked)::before {
+	background-color: var(--primary);
+}
+
 

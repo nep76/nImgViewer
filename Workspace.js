@@ -159,21 +159,39 @@ export default class Workspace
 
 	isBusy()
 	{
-		return Promise.all( [
-			this.#imageTile.waitForCreateThumbnails(),
-			this.#imageTile.waitForParseImages()
-		] );
+		if( this.#imageTile.waitForCreateThumbnails() || this.#imageTile.waitForParseImages() ){
+			return Promise.all( [
+				this.#imageTile.waitForCreateThumbnails(),
+				this.#imageTile.waitForParseImages()
+			] );
+		}
+		return null;
 	}
 
-	async checkPermission()
+	isTiling()
 	{
-		const denied_dirs = [];
+		return this.#imageTile.waitForParseImages();
+	}
+
+	async prepareToLoad()
+	{
+		const dirs = [];
 
 		for( const key of this.#dirOrder ){
-			const perm = await this.#state.restoreDirs[key].dirHandle.queryPermission( { mode: "read" } );
-			if( perm !== "granted" ){
-				denied_dirs.push( this.#state.restoreDirs[key] );
-			}
+			dirs.push( { dirHandle: this.#state.restoreDirs[key].dirHandle } );
+		}
+
+		return this.checkPermission( dirs );
+	}
+
+	// { dirHandle: DIR_HANDLE, ... }
+	async checkPermission( dirs )
+	{
+		const denied_dirs = [];
+		
+		for( const d of dirs ){
+			const perm = await d.dirHandle.queryPermission( { mode: "read" } );
+			if( perm !== "granted" ) denied_dirs.push( d );
 		}
 		return denied_dirs;
 	}
@@ -184,9 +202,7 @@ export default class Workspace
 		
 		for( const d of dirs ){
 			const perm = await d.dirHandle.requestPermission( { mode: "read" } );
-			if( perm !== "granted" ){
-				denied_dirs.push( d );
-			}
+			if( perm !== "granted" ) denied_dirs.push( d );
 		}
 		return denied_dirs;
 	}
@@ -196,7 +212,7 @@ export default class Workspace
 		const dirs = [];
 
 		for( const gid of this.#state.restoreOrder ){
-			dirs.push( [ this.#state.restoreDirs[gid].dirHandle, gid ] );
+			dirs.push( { dirHandle: this.#state.restoreDirs[gid].dirHandle, gid: gid } );
 			delete this.#state.restoreDirs[gid];
 		}
 
@@ -208,25 +224,28 @@ export default class Workspace
 			}
 		}, 300 );
 
-		await this.#addImages( dirs );
+		return await this.#addImages( dirs );
 	}
 
-	async addByFilePicker()
+	async getDirByFilePicker( id, startin )
 	{
 		let dir;
 		try{
-			dir = await window.showDirectoryPicker();
+			dir = await window.showDirectoryPicker( { id: id, startIn: startin } );
 		} catch( e ){
 			if( e.name !== "AbortError" ){
 				throw e;
 			}
 			return;
 		}
-		await this.add( dir );
+		return dir;
 	}
 
+	// { dirHandle: DIR_HANDLE, gid: GID, ... }
 	async #addImages( dirs )
 	{
+		if( ! dirs.length ) return 0;
+
 		if( this.#state.thumbAbort ){
 			this.#state.thumbAbort.abort();
 			await this.#imageTile.waitForCreateThumbnails();
@@ -237,11 +256,11 @@ export default class Workspace
 		this.#imageTile.addImagesByDirHandles( dirs, this.#state.addAbort.signal );
 		this.#imageTile.createThumbnails( this.#state.thumbAbort.signal )
 
-		let dir;
+		let dir, cnt = dirs.length;
 		const db_entry = {};
 		while( ( dir = dirs.shift() ) ){
-			db_entry[dir[1]] = { dirHandle: dir[0] };
-			this.#dirOrder.push( dir[1] );
+			db_entry[dir.gid] = { dirHandle: dir.dirHandle };
+			this.#dirOrder.push( dir.gid );
 		}
 
 		try{
@@ -249,11 +268,21 @@ export default class Workspace
 		} catch( e ){
 			throw new Error( "Failed to store IndexedDB", { cause: e } );
 		}
+
+		return cnt;
 	}
 
 	async add( dir_handle, gid = crypto.randomUUID() )
 	{
-		await this.#addImages( [ [ dir_handle, gid ] ] );
+		if( ! dir_handle ) return;
+		
+		await this.#addImages( [ { dirHandle: dir_handle, gid: gid } ] );
+		this.#handler.ws_update_order();
+	}
+
+	async adds( handle_and_gid_array )
+	{
+		await this.#addImages( handle_and_gid_array );
 		this.#handler.ws_update_order();
 	}
 

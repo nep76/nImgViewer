@@ -20,16 +20,19 @@
 			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-workspaces" id="switch" title="ワークスペースを切替">ワークスペースを切替</button>
 
 			<div class="popup-menu-list" id="menu-workspaces" hidden>
-				<ul id="menu-workspaces-items">
-					<li><button type="button">Workspace1</button></li>
-					<li><button type="button">Workspace2</button></li>
-					<li><button type="button">Workspace1</button></li>
-					<li><button type="button">Workspace2</button></li>
-					<li><button type="button">Workspace1</button></li>
+				<ul id="menu-workspaces-items"></ul>
+			</div>
+		</div>
+		<div class="popup-menu">
+			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-add" id="add" title="フォルダを追加">フォルダを追加</button>
+
+			<div class="popup-menu-list" id="menu-add" hidden>
+				<ul>
+					<li class="menu-add-single"><button type="button" id="add-single">フォルダを追加</button></li>
+					<li class="menu-add-multi"><button type="button" id="add-multi">まとめて追加</button></li>
 				</ul>
 			</div>
 		</div>
-		<button type="button" class="icon-button" id="add" title="フォルダを追加">フォルダを追加</button>
 		<div class="popup-menu">
 			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-settings" id="settings" title="設定">設定</button>
 
@@ -41,8 +44,6 @@
 					<li class="menu-settings-ws-add"><button type="button" id="workspace-create">新しいワークスペース</button></li>
 					<li><button type="button" id="workspace-rename">ワークスペースの名前を変更</button></li>
 					<li><button type="button" id="workspace-rebuild">ワークスペースを再構築</button></li>
-				</ul>
-				<ul>
 					<li class="menu-settings-ws-del"><button type="button" id="workspace-remove" class="popup-menu-item-critical">ワークスペースを削除</button></li>
 				</ul>
 				<ul>
@@ -76,10 +77,15 @@
 		<button type="button" id="policy-ok" autofocus>OK</button>
 	</dialog>
 
-	<dialog id="rebuild-modal" class="alert">
-		<p id="rebuild-desc">画像を再表示するにはアクセス許可が必要です。</p>
-		<button type="button" id="rebuild-ok" autofocus>承認して再表示</button>
-		<button type="button" id="rebuild-abort">中断</button>
+	<dialog id="multipick-modal">
+		<h2>まとめて追加</h2>
+		
+		<p>追加したいフォルダを選択してください。</p>
+		<ul id="multipick-list"></ul>
+		<div class="dialog-actions">
+			<button type="button" id="multipick-modal-ok">追加</button>
+			<button type="button" id="multipick-modal-cancel">キャンセル</button>
+		</div>
 	</dialog>
 
 	<dialog id="sort-modal">
@@ -93,14 +99,14 @@
 		</div>
 		<ul id="sort-list"></ul>
 		<p id="sort-empty" hidden>追加されたフォルダがありません。</p>
-		<div class="sort-actions">
+		<div class="dialog-actions">
 			<button type="button" id="sort-ok">適用</button>
-			<button type="button" id="sort-cancel" autofocus>キャンセル</button>
+			<button type="button" id="sort-cancel" command="close" commandfor="sort-modal" autofocus>キャンセル</button>
 		</div>
 	</dialog>
 
 	<footer>
-		<p>nImgViewer v261219 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
+		<p>nImgViewer v261221 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
 	</footer>
 
 </body>
