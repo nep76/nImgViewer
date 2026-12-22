@@ -126,7 +126,7 @@ function compare_dir_name( a, b, asc = true )
 function update_scroll_anchor()
 {
 	if( mScrollAnchor.restore.image ){
-		const restore = ( image, rect_ptr ) => {
+		const is_fallback_required = ( image, rect_ptr ) => {
 			if( ! image || image !== mScrollAnchor.restore.image ) return false;
 
 			const rect = image.getBoundingClientRect();
@@ -134,19 +134,19 @@ function update_scroll_anchor()
 
 			if( rect.bottom > 0 && rect.top < window.innerHeight ){
 				mScrollAnchor.restore.image = null;
-				return true;
+				return false;
 			}
-			return false;
+			return true;
 		};
 
-		if( ! restore( mScrollAnchor.restore.image ) ){
+		if( is_fallback_required( mScrollAnchor.restore.image ) ){
 			const image = mScrollAnchor.restore.image;
 			const ratio = mScrollAnchor.restore.ratioTop;
 			requestAnimationFrame( () => {
-				if( ! restore( image ) ) requestAnimationFrame( () => {
-					const rect = {};
-					if( ! restore( image, rect ) && image.isConnected && mScrollAnchor.avail ){
-						window.scrollBy( 0, rect.top + rect.height * ratio );
+				if( is_fallback_required( image ) ) requestAnimationFrame( () => {
+					const r = {};
+					if( is_fallback_required( image, r ) && image.isConnected && mScrollAnchor.avail ){
+						window.scrollBy( 0, r.rect.top + r.rect.height * ratio );
 					}
 					mScrollAnchor.restore.image = null;
 				} );
