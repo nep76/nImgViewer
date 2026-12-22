@@ -18,6 +18,19 @@ let mWorkspace;
 let mDraftOrder = [];
 let mDragSrcGid = null;
 
+const mScrollAnchor = {
+	image: null,
+	ratioTop: 0,
+	sampleX: 0,
+	initX  : 0,
+	avail: true,
+
+	restore: {
+		image   : null,
+		ratioTop: 0
+	}
+};
+
 function cleanupLocalStorage()
 {
 	localStorage.removeItem( "clear-db" );
@@ -110,9 +123,52 @@ function compare_dir_name( a, b, asc = true )
 		: name_b.localeCompare( name_a, undefined, { numeric: true } );
 }
 
-async function resize_tiling()
+function update_scroll_anchor()
 {
-	await mWorkspace.reCalcTiling();
+	if( mScrollAnchor.restore.image ){
+		const restore = ( image, rect_ptr ) => {
+			if( ! image || image !== mScrollAnchor.restore.image ) return false;
+
+			const rect = image.getBoundingClientRect();
+			if( rect_ptr ) rect_ptr.rect = rect;
+
+			if( rect.bottom > 0 && rect.top < window.innerHeight ){
+				mScrollAnchor.restore.image = null;
+				return true;
+			}
+			return false;
+		};
+
+		if( ! restore( mScrollAnchor.restore.image ) ){
+			const image = mScrollAnchor.restore.image;
+			const ratio = mScrollAnchor.restore.ratioTop;
+			requestAnimationFrame( () => {
+				if( ! restore( image ) ) requestAnimationFrame( () => {
+					const rect = {};
+					if( ! restore( image, rect ) && image.isConnected && mScrollAnchor.avail ){
+						window.scrollBy( 0, rect.top + rect.height * ratio );
+					}
+					mScrollAnchor.restore.image = null;
+				} );
+			} );
+		}
+	} else{
+		if( ! mScrollAnchor.avail ) return;
+
+		for( let i = 0; i < 5; i++ ){
+			const elems = document.elementsFromPoint( mScrollAnchor.sampleX + 5 * i, 5 * i );
+
+			mScrollAnchor.image = elems.find( ( e ) => e.tagName === "IMG" );
+
+			if( mScrollAnchor.image ){
+				const rect = mScrollAnchor.image.getBoundingClientRect();
+				mScrollAnchor.ratioTop = Math.min( Math.max( -rect.top / rect.height, 0 ), 1 );
+				break;
+			} else{
+				mScrollAnchor.sampleX = mScrollAnchor.initX;
+			}
+		}
+	}
 }
 
 async function request_permission( message, dirs )
@@ -175,7 +231,7 @@ async function render_multipick_list( rootdir )
 			[
 				"指定された場所に追加できるフォルダが見つかりません。",
 				"特定のフォルダを追加する場合は「フォルダを追加」を使用してください。"
-			],
+			].join( "\n" ),
 			"alert"
 		);
 		return;
@@ -197,12 +253,10 @@ async function render_multipick_list( rootdir )
 function render_sort_list( focus_gid = null, focus_direction = null )
 {
 	const sort_list = document.getElementById( "sort-list" );
-	const empty     = document.getElementById( "sort-empty" );
 	const has_dirs  = mDraftOrder.length > 0;
 	const can_sort  = mDraftOrder.length > 1;
 
 	sort_list.hidden = ! has_dirs;
-	empty.hidden     = has_dirs;
 
 	document.getElementById( "sort-name-asc" ).disabled  = ! can_sort;
 	document.getElementById( "sort-name-desc" ).disabled = ! can_sort;
@@ -453,7 +507,7 @@ async function confirm_workspace_name( expl )
 
 		// biome-ignore lint/suspicious/noControlCharactersInRegex: 入力のチェック
 		if( /[\u0000-\u001F\u007F]/.test( name ) ){
-			await mDialog.message( `ワークスペース名に使用できない文字が含まれてます。`)
+			await mDialog.message( `ワークスペース名に使用できない文字が含まれています。`)
 			return null;
 		}
 
@@ -481,11 +535,14 @@ document.getElementById( "add-multi" ).addEventListener( "click", async () => {
 } );
 
 document.getElementById( "reset" ).addEventListener( "click", async () => {
-	const r = await mDialog.confirm(
-		document.createRange().createContextualFragment( `
-			<p>すべての設定とワークスペースを初期化します。<br>この操作は取り消せません。</p>
-			<p>表示がおかしい場合は再構築を選択してください。</p>
-		`), "alert", {
+	const r = await mDialog.confirm( [
+			"すべての設定とワークスペースを初期化します。",
+			"この操作は取り消せません。",
+			"",
+			"表示がおかしい場合は再構築を選択してください。"
+		].join( "\n" ),
+		"alert",
+		{
 			handler: async () => {
 				try {
 					await mWorkspace.close();
@@ -513,11 +570,12 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 	);
 
 	if( r ){
-		await mDialog.message(
-			document.createRange().createContextualFragment( `
-				<p>すべての設定が削除されました。<br>アプリケーションを今後使用しない場合は、このままタブまたはウィンドウを閉じてください。</p>
-				<p>OKボタンを押すか、ページを再読み込み、または再アクセスすると、初期データが作成されます。</p>
-			`), "alert" );
+		await mDialog.message( [
+				"すべての設定が削除されました。",
+				"",
+				"アプリケーションを今後使用しない場合は、このままタブまたはウィンドウを閉じてください。",
+				"OKボタンを押すか、ページを再読み込み、または再アクセスすると、初期データが作成されます。"
+			].join( "\n" ), "alert" );
 
 		await open_workspace();
 	}
@@ -527,7 +585,7 @@ document.getElementById( "workspace-rebuild" ).addEventListener( "click", async 
 	const r = await mDialog.confirm( [
 		"ワークスペースの再構築を行うと画像のサムネイルを再作成します。",
 		"これには時間がかかる場合があります。"
-	], "alert" );
+	].join( "\n" ), "alert" );
 
 	if( r ){
 		await mWorkspace.close( true );
@@ -538,7 +596,12 @@ document.getElementById( "workspace-rebuild" ).addEventListener( "click", async 
 document.getElementById( "sort" ).addEventListener( "click", async () => {
 	//TODO
 	if( mWorkspace.isTiling() ){
-		mDialog.message( [ "画像配置中にソートするとバグるので一時封鎖中です。(修正予定)", "しばらくお待ちください。" ], "alert" );
+		mDialog.message( [
+			"画像配置中にソートするとバグるので一時封鎖中です。",
+			"しばらくお待ちください。",
+			"",
+			"(修正予定)"
+		].join( "\n" ), "alert" );
 		return;
 	}
 
@@ -620,7 +683,7 @@ document.getElementById( "workspace-create" ).addEventListener( "click", async (
 } );
 
 document.getElementById( "workspace-remove" ).addEventListener( "click", async () => {
-	const r = await mDialog.confirm( `${mWorkspace.name} ワークスペースを削除しますか？`, "alert" );
+	const r = await mDialog.confirm( `${mWorkspace.name} ワークスペースを削除しようとしています。`, "alert" );
 
 	if( r ){
 		delete mWorkspaceStore[mWorkspace.id];
@@ -636,6 +699,50 @@ document.getElementById( "workspace-remove" ).addEventListener( "click", async (
 		await open_workspace( ws );
 	}
 } );
+
+function resize_observer()
+ {
+	let prev_width;
+	let promise;
+	let abort; 
+
+	return async ( entries ) => {
+		for( const e of entries ){
+			if( e.target !== mWorkspace.getRootElement() || e.contentRect.width === prev_width )
+				continue;
+
+			abort?.abort();
+			abort = new AbortController();
+
+			mScrollAnchor.avail = false;
+
+			( async () => {
+				const a = abort;
+				const p = promise;
+				const width = e.contentRect.width;
+			
+				await p;
+				if( a.signal.aborted ) return;
+
+				promise = mWorkspace.reCalcTiling( width, a.signal );
+				await promise;
+				if( a.signal.aborted ) return;
+
+				if( mScrollAnchor.image ){
+					const rect = mScrollAnchor.image.getBoundingClientRect();
+					window.scrollBy( 0, rect.top + rect.height * mScrollAnchor.ratioTop );
+
+					mScrollAnchor.sampleX          = rect.left + rect.width / 2;
+					mScrollAnchor.restore.image    = mScrollAnchor.image;
+					mScrollAnchor.restore.ratioTop = mScrollAnchor.ratioTop;
+				}
+
+				prev_width = width;
+				mScrollAnchor.avail = true;
+			} )();
+		}
+	}
+ }
 
 async function open_workspace( ws_id )
 {
@@ -697,24 +804,14 @@ async function open_workspace( ws_id )
 		mPicView.show();
 	} );
 
+	// DOMを追加
+	document.querySelector( "main" ).appendChild( mWorkspace.getRootElement() );
+
 	// リサイズ監視
-	const observer = new ResizeObserver( ( () => {
-		let prev_width = null;
-
-		return async ( entries ) => {
-			for( const e of entries ){
-				if(
-					e.target !== mWorkspace.getRootElement() ||
-					e.contentRect.width === prev_width
-				) break;
-
-				prev_width = e.contentRect.width;
-				resize_tiling();
-				
-				break;
-			}
-		}
-	} )() );
+	mScrollAnchor.initX   = mWorkspace.getRootElement().getBoundingClientRect().left + 5;
+	mScrollAnchor.sampleX = mScrollAnchor.initX;
+		
+	const observer = new ResizeObserver( resize_observer() );
 	observer.observe( mWorkspace.getRootElement() );
 
 	// 登録ディレクトリのアクセス許可をチェック
@@ -724,8 +821,7 @@ async function open_workspace( ws_id )
 		return;
 	}
 
-	// DOMを追加して画像をロード
-	document.querySelector( "main" ).appendChild( mWorkspace.getRootElement() );
+	// 画像をロード
 	if( ! await mWorkspace.load( mWorkspaceStore[mWorkspace.id].scrollPos ) ) update_status();
 }
 
@@ -792,9 +888,19 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		mPicView.setUrl( cur.user.origUrl );
 	} );
 
+	window.addEventListener( "scrollend", () => update_scroll_anchor() );
+
 	document.body.appendChild( mPicView.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
 	document.body.appendChild( mDialog.getRootElement() );
 
 	await open_workspace();
 } );
+
+window.addEventListener('keydown', (e) => {
+  // 例: Ctrl + Shift + L (Macなら e.metaKey || e.ctrlKey)
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+    e.preventDefault();
+    console.clear();
+  }
+});

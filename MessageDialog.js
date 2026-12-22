@@ -1,9 +1,11 @@
 export default class MessageDialog
 {
+	#busy      = false;
+	#okEnter   = false;
+	#className;
+
 	constructor( id = "ConfirmDialog", dialog )
 	{
-		this.busy    = false;
-		this.okEnter = false;
 
 		let root;
 		if( dialog ){
@@ -11,10 +13,12 @@ export default class MessageDialog
 			root      = dialog;
 		} else{
 			this.html = document.createRange().createContextualFragment( `
-				<dialog id="${id}}">
-					<div id="${id}-message"></div>
-					<button type="button" id="${id}-ok">OK</button>
-					<button type="button" id="${id}-cancel" autofocus>キャンセル</button>
+				<dialog id="${id}">
+					<div id="${id}-message" class="dialog-content"></div>
+					<div class="dialog-actions">
+						<button type="button" id="${id}-ok">OK</button>
+						<button type="button" id="${id}-cancel" autofocus>キャンセル</button>
+					</div>
 				</dialog>
 			`);
 			root = this.html.firstElementChild;
@@ -26,13 +30,14 @@ export default class MessageDialog
 			ok     : this.html.querySelector( `#${id}-ok` ),
 			cancel : this.html.querySelector( `#${id}-cancel` )
 		};
+		this.#className = this.domTree.root.className;
 
 		this.domTree.root.addEventListener( "cancel", ( e ) => {
-			if( this.busy ) e.preventDefault();
+			if( this.#busy ) e.preventDefault();
 		} );
 
 		this.domTree.root.addEventListener( "keydown", ( e ) => {
-			if( ! this.okEnter ) return;
+			if( ! this.#okEnter ) return;
 			
 			if( ! e.isComposing && e.key === "Enter" ){
 				this.domTree.ok.click();
@@ -47,7 +52,8 @@ export default class MessageDialog
 
 	#prepareToShow( messages, class_name )
 	{
-		if( class_name ) this.domTree.root.className = class_name;
+		this.domTree.root.className = this.#className;
+		if( class_name ) this.domTree.root.classList.add( class_name );
 
 		if( messages ){
 			if( ! Array.isArray( messages ) ) messages = [ messages ];
@@ -119,19 +125,19 @@ export default class MessageDialog
 				this.domTree.ok.disabled = true;
 				this.domTree.cancel.disabled = true;
 
-				const ok_enter = this.okEnter;
-				this.okEnter = false;
+				const ok_enter = this.#okEnter;
+				this.#okEnter = false;
 				try{
 					if( options.handler ){
-						this.busy = true;
+						this.#busy = true;
 						const r = await options.handler( messages );
-						this.busy = false;
+						this.#busy = false;
 
 						if( ! r ){
 							this.domTree.ok.disabled = false;
 							this.domTree.cancel.disabled = false;
 
-							this.okEnter = ok_enter;
+							this.#okEnter = ok_enter;
 							return;
 						}
 					}
@@ -145,7 +151,7 @@ export default class MessageDialog
 			}
 
 			this.domTree.root.addEventListener( "close", () => {
-				this.okEnter = false;
+				this.#okEnter = false;
 
 				this.domTree.ok.removeEventListener( "click", ok );
 				this.domTree.cancel.removeEventListener( "click", cancel );
@@ -153,7 +159,7 @@ export default class MessageDialog
 				resolve( this.domTree.root.returnValue === "ok" );
 			}, { once: true } );
 
-			if( options.enterToConfirm ) this.okEnter = true;
+			if( options.enterToConfirm ) this.#okEnter = true;
 
 			this.domTree.ok.addEventListener( "click", ok );
 			this.domTree.cancel.addEventListener( "click", cancel );

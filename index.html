@@ -74,14 +74,15 @@
 				<li>保存されたlocalStorage/IndexedDBは<strong>リセットボタン（UI上の「✕」ボタン）ですべて削除</strong>されます。</li>
 			</ul>
 		</div>
-		<button type="button" id="policy-ok" autofocus>OK</button>
+		<div class="dialog-actions"><button type="button" id="policy-ok" autofocus>OK</button></div>
 	</dialog>
 
 	<dialog id="multipick-modal">
 		<h2>まとめて追加</h2>
-		
-		<p>追加したいフォルダを選択してください。</p>
-		<ul id="multipick-list"></ul>
+		<div class="dialog-content">
+			<p>追加したいフォルダを選択してください。</p>
+			<ul id="multipick-list"></ul>
+		</div>
 		<div class="dialog-actions">
 			<button type="button" id="multipick-modal-ok">追加</button>
 			<button type="button" id="multipick-modal-cancel">キャンセル</button>
@@ -91,14 +92,15 @@
 	<dialog id="sort-modal">
 		<h2>フォルダ表示順 <span id="status">0 枚</span></h2>
 
-		<p class="sort-desc">ドラッグまたは上下ボタンで表示順を並び替えられます。</p>
-		<div class="sort-toolbar">
-			<button type="button" id="sort-name-asc">名前順 (昇順)</button>
-			<button type="button" id="sort-name-desc">名前順 (降順)</button>
-			<button type="button" id="sort-reverse">逆順</button>
+		<div class="dialog-content">
+			<p class="sort-desc">ドラッグまたは上下ボタンで表示順を並び替えられます。</p>
+			<div class="sort-toolbar">
+				<button type="button" id="sort-name-asc">名前順 (昇順)</button>
+				<button type="button" id="sort-name-desc">名前順 (降順)</button>
+				<button type="button" id="sort-reverse">逆順</button>
+			</div>
+			<ul id="sort-list"></ul>
 		</div>
-		<ul id="sort-list"></ul>
-		<p id="sort-empty" hidden>追加されたフォルダがありません。</p>
 		<div class="dialog-actions">
 			<button type="button" id="sort-ok">適用</button>
 			<button type="button" id="sort-cancel" command="close" commandfor="sort-modal" autofocus>キャンセル</button>
@@ -106,7 +108,7 @@
 	</dialog>
 
 	<footer>
-		<p>nImgViewer v261221 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
+		<p>nImgViewer v261222 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
 	</footer>
 
 </body>

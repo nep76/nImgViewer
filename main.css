@@ -264,10 +264,10 @@ dialog {
 	border-radius: var(--radius);
 	background-color: var(--bg-primary);
 	overscroll-behavior: contain;
-	/*min-width: 30%;*/
-	text-align: center;
 	max-height: 80vh;
 	max-width: 90vw;
+	text-align: center;
+	padding: 20px;
 
 	opacity: 0;
 	transform: translateY(5px);
@@ -281,6 +281,9 @@ dialog::backdrop {
 }
 
 dialog:open {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
 	opacity: 1;
 	transform: none;
 
@@ -299,30 +302,35 @@ dialog:open::backdrop {
 }
 
 dialog.alert {
-	padding-left: 80px;
+	padding-left: 84px;
 }
 
 dialog.alert::before {
     content: "";
     position: absolute;
     top: 50%;
-    left: 15px;
+    left: 16px;
 	transform: translateY(-50%);
 
     width: 50px;
     height: 50px;
 
-    background-color: var(--primary);
+    background-color: var(--tertiary);
 
     mask: url( "./icons/alert.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/alert.svg" ) center / contain no-repeat;
 }
 
+dialog .dialog-content {
+	flex: 1;
+    align-content: center;
+}
+
 dialog .dialog-actions {
 	display: flex;
 	justify-content: center;
-	gap: 10px;
-	margin-top: 15px;
+	gap: 4px;
+	height: 42px;
 }
 
 dialog h2 {
@@ -331,6 +339,7 @@ dialog h2 {
 }
 
 dialog p {
+	white-space: pre-line;
 	font-size: 14px;
 	text-align: left;
 }
@@ -499,6 +508,7 @@ dialog p {
 }
 
 #gallery {
+	overflow-anchor: none;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px;
@@ -578,20 +588,13 @@ span#status {
 	cursor: auto;
 }
 
-#policy-modal div {
+#policy-modal #policy-content {
 	overflow: auto;
 	border-radius: var(--radius);
 	background-color: var(--bg-dark);
 	padding-left: 15px;
 	padding-right: 15px;
 	flex: 1;
-	margin: 5px auto;
-}
-
-#policy-modal button {
-	display: block;
-	margin-left: auto;
-	margin-right: auto;
 }
 
 #policy-modal h2 {
@@ -599,7 +602,7 @@ span#status {
 	border-bottom: 1px solid var(--muted);
 	color: var(--secondary);
 	margin-top: 1.5em;
-	margin-bottom: 5px;
+	margin-bottom: 16px;
 }
 
 #policy-modal ul {
@@ -621,23 +624,16 @@ span#status {
 	color: var(--primary);
 }
 
-
 #sort-modal {
 	width: min(92vw, 480px);
-	max-height: 85vh;
-	padding: 20px;
-	text-align: left;
-	flex-direction: column;
-	gap: 12px;
 }
 
-#sort-modal:open {
+#sort-modal .dialog-content {
 	display: flex;
+	flex-direction: column;
+	gap: 10px;
 }
 
-#sort-modal .sort-desc {
-	margin: 0;
-}
 
 #sort-modal .sort-toolbar {
 	display: flex;
@@ -746,19 +742,15 @@ span#status {
 	line-height: 1;
 }
 
-#sort-modal #sort-empty {
-	margin: 0;
-	padding: 28px 16px;
-	border-radius: var(--radius);
-	background-color: var(--bg-secondary);
-	color: var(--secondary);
-	text-align: center;
-	font-size: 14px;
-}
-
 #multipick-modal {
 	display: flex;
     flex-direction: column;
+}
+
+#multipick-modal .dialog-content {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
 }
 
 #multipick-modal #multipick-list {

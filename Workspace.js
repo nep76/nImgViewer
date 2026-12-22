@@ -157,6 +157,11 @@ export default class Workspace
 		this.#state.addAbort   = null;
 	}
 
+	isOpened()
+	{
+		return this.#state.isOpened;
+	}
+
 	isBusy()
 	{
 		if( this.#imageTile.waitForCreateThumbnails() || this.#imageTile.waitForParseImages() ){
@@ -355,13 +360,13 @@ export default class Workspace
 		return this.#imageTile.reorderGroups( gid_order );
 	}
 
-	async reCalcTiling()
+	reCalcTiling( width, signal )
 	{
-		return await this.#imageTile.reCalcTilingAsync();
+		return this.#imageTile.reCalcTilingAsync( width, signal );
 	}
 
-	async clearDatabase()
+	clearDatabase()
 	{
-		return await this.#indexedDbHash.clearDbAsync();
+		return this.#indexedDbHash.clearDbAsync();
 	}
 }

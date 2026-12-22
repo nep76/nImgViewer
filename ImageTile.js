@@ -12,13 +12,13 @@ export default class ImageTile
 		this.idh = idh;
 
 		this.galleryWidth = 0;
-		this.galleryGap   = undefined;
+		this.galleryStyle = {};
 		this.baseHeight   = 220;
 		
         this.rootElement    = document.createElement( "div" );
         this.rootElement.id = id;
 
-		this.thumbWorkerPromise = null;
+		this.thumbWorkerPromise  = null;
 
 		this.job = {
 			findImages: new Pipeline( ( data, signal ) => this.#jobFindImages( data, signal ) ),
@@ -49,14 +49,21 @@ export default class ImageTile
         dic.imgsRatio      = [];
 	}
 
-	#updateGalleryWidth()
+	#updateGalleryWidth( width )
 	{
-		const gallery_style = getComputedStyle( this.rootElement );
+		if( ! this.galleryStyle.gap ){
+			const gallery_style = getComputedStyle( this.rootElement );
 
-		this.galleryGap   = parseFloat( gallery_style.columnGap ) || 0;
-		this.galleryWidth = this.rootElement.getBoundingClientRect().width - 
-		                    parseFloat( gallery_style.paddingLeft )        -
-							parseFloat( gallery_style.paddingRight );
+			this.galleryStyle.gap          = parseFloat( gallery_style.columnGap ) || 0;
+			this.galleryStyle.paddingLeft  = parseFloat( gallery_style.paddingLeft );
+			this.galleryStyle.paddingRight = parseFloat( gallery_style.paddingRight );
+		}
+		
+		if( ! this.galleryWidth && ! width){
+			width = this.rootElement.getBoundingClientRect().width;
+		}
+		
+		if( width ) this.galleryWidth = width - this.galleryStyle.paddingLeft - this.galleryStyle.paddingRight;
 	}
 
 	async #jobFindImages( data )
@@ -133,6 +140,8 @@ export default class ImageTile
 							image.realWidth  = this.thumbCache[image.thumbKey].data.width;
 							image.realHeight = this.thumbCache[image.thumbKey].data.height;
 							image.ready      = true;
+
+							this.#displayImagesAsync();
 						}
 					}
 				}
@@ -141,8 +150,6 @@ export default class ImageTile
 					await image.getFileObjAsync();
 					image.url = URL.createObjectURL( image.fileObj );
 				}
-
-				image.element.height = this.baseHeight;
 
 				//逆参照用
 				image.element.imageTileObj = image;
@@ -260,21 +267,26 @@ export default class ImageTile
 
     	if( this.galleryWidth < ( ctx.totalLineWidth + cur_width ) ){
     		const image_cnt  = ctx.lineEnd - ctx.lineStart;
-			const gap_width  = ( image_cnt - 1 ) * this.galleryGap;
+			const gap_width  = ( image_cnt - 1 ) * this.galleryStyle.gap;
     		const zoom_ratio = ( this.galleryWidth - gap_width ) / ctx.totalLineWidth;
 
 			let line_gap = this.galleryWidth - gap_width;
+			let new_width, new_height;
     		for( let i = 0; i < image_cnt; i++ ){
 				const image = this.images[ctx.lineStart + i];
 				if( ! image ) break;
 
-    			image.element.width  = Math.round( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
-    			image.element.height = ( image.realHeight * ctx.imgsRatio[i] * zoom_ratio );
+				new_width  = Math.round( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
+				new_height = Math.round( image.realHeight * ctx.imgsRatio[i] * zoom_ratio );
 
-				line_gap -= image.element.width
+    			image.element.width  = new_width;
+    			image.element.height = new_height;
+				image.element.style.containIntrinsicSize = `${new_width}px ${new_height}px`;
+
+				line_gap -= new_width;
     		}
 
-			if( gap_width > 0 ) this.images[ctx.lineStart + image_cnt - 1].element.width += line_gap;
+			if( gap_width > 0 ) this.images[ctx.lineStart + image_cnt - 1].element.width = new_width + line_gap;
         
     		ctx.imgsRatio.length = 0;
     		ctx.totalLineWidth = 0;
@@ -297,21 +309,26 @@ export default class ImageTile
 		}
 	}
 
-	async reCalcTilingAsync( signal )
+	async reCalcTilingAsync( width, signal )
 	{
 		if( ! this.images.length ) return;
 
 		const ctx = {};
 
 		this.#initTilingContext( ctx );
-		this.#updateGalleryWidth();
+		this.#updateGalleryWidth( width );
 
+		let cts_start = performance.now();
+		
 		for( let i = 0; i < this.images.length && this.images[i].ready; i++ ){
 			if( signal?.aborted ) return;
 
 			this.#tiling( this.images[i], ctx );
 
-			if( ( i + 1 ) % 100 === 0 ) await new Promise( requestAnimationFrame );
+			if( performance.now() - cts_start >= 8 ){
+				await new Promise( requestAnimationFrame );
+				cts_start = performance.now();
+			}
 		}
 
 		this.#tiling_finish( ctx );
@@ -571,12 +588,13 @@ export default class ImageTile
 	{
 		if( ! this.displayReady ) return;
 
-		//const recalc      = cnt === 0;
 		this.displayReady = false;
 
 		this.#updateGalleryWidth();
 
 		try{
+			let cts_start = performance.now();
+
 			while( this.images[this.displayIndex]?.ready ){
 				const image = this.images[this.displayIndex];
 
@@ -585,8 +603,10 @@ export default class ImageTile
 
 				this.displayIndex++;
 
-				//if( ++cnt % 10  === 0 ) await this.reCalcTilingAsync();
-				if( ++cnt % 100 === 0 ) await new Promise( requestAnimationFrame );
+				if( performance.now() - cts_start >= 8 ){
+					await new Promise( requestAnimationFrame );
+					cts_start = performance.now();
+				}
 			}
 		} finally{
 			this.displayReady = true;
@@ -594,8 +614,6 @@ export default class ImageTile
 			if( this.images[this.displayIndex]?.ready ){
 				this.#displayImagesAsync( cnt );
 			}
-
-			//if( recalc ) await this.reCalcTilingAsync();
 		}
 	}
 
