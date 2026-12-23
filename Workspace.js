@@ -49,7 +49,7 @@ export default class Workspace
 	constructor( id, name )
 	{
 		this.user = {};
-		
+
 		this.id   = id ?? crypto.randomUUID();
 		this.name = name ?? "Workspace";
 		
@@ -208,7 +208,7 @@ export default class Workspace
 		const denied_dirs = [];
 		
 		for( const d of dirs ){
-			const perm = await d.dirHandle.requestPermissionAsync( { mode: "read" } );
+			const perm = await d.dirHandle.requestPermission( { mode: "read" } );
 			if( perm !== "granted" ) denied_dirs.push( d );
 		}
 		return denied_dirs;
