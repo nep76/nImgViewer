@@ -48,6 +48,8 @@ export default class Workspace
 
 	constructor( id, name )
 	{
+		this.user = {};
+		
 		this.id   = id ?? crypto.randomUUID();
 		this.name = name ?? "Workspace";
 		
@@ -82,7 +84,7 @@ export default class Workspace
 		};
 	}
 
-	async open( dir_order )
+	async openAsync( dir_order )
 	{
 		if( this.#state.isOpened ){
 			throw new Error ( "This workspace has been opened." );
@@ -129,12 +131,12 @@ export default class Workspace
 		}
 	}
 
-	async close( clear_cache = false )
+	async closeAsync( clear_cache = false )
 	{
 		if( ! this.#state.isOpened ){
 			throw new Error( "This workspace is not opened yet" );
 		}
-		await this.abort();
+		await this.abortAsync();
 
 		let clear;
 		if( clear_cache ) clear = this.#imageTile.clearThumbnailsAsync();
@@ -146,12 +148,12 @@ export default class Workspace
 		this.#state.isOpened = null;
 	}
 
-	async abort()
+	async abortAsync()
 	{
 		this.#state.thumbAbort?.abort()
 		this.#state.addAbort?.abort();
 
-		await this.isBusy();
+		await this.isBusyAsync();
 
 		this.#state.thumbAbort = null;
 		this.#state.addAbort   = null;
@@ -162,23 +164,23 @@ export default class Workspace
 		return this.#state.isOpened;
 	}
 
-	isBusy()
+	isBusyAsync()
 	{
-		if( this.#imageTile.waitForCreateThumbnails() || this.#imageTile.waitForParseImages() ){
+		if( this.#imageTile.waitForCreateThumbnailsAsync() || this.#imageTile.waitForParseImagesAsync() ){
 			return Promise.all( [
-				this.#imageTile.waitForCreateThumbnails(),
-				this.#imageTile.waitForParseImages()
+				this.#imageTile.waitForCreateThumbnailsAsync(),
+				this.#imageTile.waitForParseImagesAsync()
 			] );
 		}
 		return null;
 	}
 
-	isTiling()
+	isTilingAsync()
 	{
-		return this.#imageTile.waitForParseImages();
+		return this.#imageTile.waitForParseImagesAsync();
 	}
 
-	async prepareToLoad()
+	async prepareToLoadAsync()
 	{
 		const dirs = [];
 
@@ -190,7 +192,7 @@ export default class Workspace
 	}
 
 	// { dirHandle: DIR_HANDLE, ... }
-	async checkPermission( dirs )
+	async checkPermissionAsync( dirs )
 	{
 		const denied_dirs = [];
 		
@@ -201,18 +203,18 @@ export default class Workspace
 		return denied_dirs;
 	}
 
-	async requestPermission( dirs )
+	async requestPermissionAsync( dirs )
 	{
 		const denied_dirs = [];
 		
 		for( const d of dirs ){
-			const perm = await d.dirHandle.requestPermission( { mode: "read" } );
+			const perm = await d.dirHandle.requestPermissionAsync( { mode: "read" } );
 			if( perm !== "granted" ) denied_dirs.push( d );
 		}
 		return denied_dirs;
 	}
 
-	async load( pos )
+	async loadAsync( pos )
 	{
 		const dirs = [];
 
@@ -229,10 +231,10 @@ export default class Workspace
 			}
 		}, 300 );
 
-		return await this.#addImages( dirs );
+		return await this.#addImagesAsync( dirs );
 	}
 
-	async getDirByFilePicker( id, startin )
+	async getDirByFilePickerAsync( id, startin )
 	{
 		let dir;
 		try{
@@ -247,13 +249,13 @@ export default class Workspace
 	}
 
 	// { dirHandle: DIR_HANDLE, gid: GID, ... }
-	async #addImages( dirs )
+	async #addImagesAsync( dirs )
 	{
 		if( ! dirs.length ) return 0;
 
 		if( this.#state.thumbAbort ){
 			this.#state.thumbAbort.abort();
-			await this.#imageTile.waitForCreateThumbnails();
+			await this.#imageTile.waitForCreateThumbnailsAsync();
 		}
 		if( ! this.#state.addAbort ) this.#state.addAbort = new AbortController();
 		this.#state.thumbAbort = new AbortController();
@@ -263,6 +265,8 @@ export default class Workspace
 
 		let dir, cnt = dirs.length;
 		const db_entry = {};
+
+		// biome-ignore lint/suspicious/noAssignInExpressions: データ移動
 		while( ( dir = dirs.shift() ) ){
 			db_entry[dir.gid] = { dirHandle: dir.dirHandle };
 			this.#dirOrder.push( dir.gid );
@@ -277,28 +281,31 @@ export default class Workspace
 		return cnt;
 	}
 
-	async add( dir_handle, gid = crypto.randomUUID() )
+	async addAsync( dir_handle, gid = crypto.randomUUID() )
 	{
 		if( ! dir_handle ) return;
 		
-		await this.#addImages( [ { dirHandle: dir_handle, gid: gid } ] );
+		await this.#addImagesAsync( [ { dirHandle: dir_handle, gid: gid } ] );
 		this.#handler.ws_update_order();
 	}
 
-	async adds( handle_and_gid_array )
+	async addsAsync( handle_and_gid_array )
 	{
-		await this.#addImages( handle_and_gid_array );
+		await this.#addImagesAsync( handle_and_gid_array );
 		this.#handler.ws_update_order();
 	}
 
-	order( order )
+	async orderAsync( order )
 	{
-		if( order === undefined ) return [ ...this.#dirOrder ];
-
 		this.#dirOrder = order;
-		this.#imageTile.reorderGroups( order );
+		await this.#imageTile.reorderGroupsAsync( order );
 	
 		this.#handler.ws_update_order();
+	}
+
+	getOrder()
+	{
+		return [ ...this.#dirOrder ];
 	}
 
 	getRootElement()
@@ -355,17 +362,17 @@ export default class Workspace
 		return this.#imageTile.getGroupInfo( gid );
 	}
 
-	reorderGroups( gid_order )
+	reorderGroupsAsync( gid_order )
 	{
-		return this.#imageTile.reorderGroups( gid_order );
+		return this.#imageTile.reorderGroupsAsync( gid_order );
 	}
 
-	reCalcTiling( width, signal )
+	reCalcTilingAsync( width, signal )
 	{
 		return this.#imageTile.reCalcTilingAsync( width, signal );
 	}
 
-	clearDatabase()
+	clearDatabaseAsync()
 	{
 		return this.#indexedDbHash.clearDbAsync();
 	}

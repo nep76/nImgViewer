@@ -5,18 +5,28 @@ export default class ToastNotification {
     {
 		this.timerId  = null;
 		this.promiseResolve = null;
+		this.lastProgress = Date.now();
 
 		this.html    = document.createRange().createContextualFragment( `
 			<div id="ToastNotification" class="ToastNotification-hide" hidden>
-				<p id="ToastNotification-content"></p>
-				<button type="button" id="ToastNotification-ok" hidden>OK</button>
+				<div id="ToastNotification-progress" hidden>
+					<progress id="ToastNotification-progress-bar"></progress>
+					<span id="ToastNotification-progress-value"></span>
+				</div>
+				<div id="ToastNotification-message">
+					<p id="ToastNotification-content"></p>
+					<button type="button" id="ToastNotification-ok" hidden>OK</button>
+				</div>
 			</div>
 		` );
 
 		this.domTree = {
 			root:    this.html.firstElementChild,
-			content: this.html.getElementById( "ToastNotification-content" ),
-			ok     : this.html.getElementById( "ToastNotification-ok" )
+			content: this.html.querySelector( "#ToastNotification-content" ),
+			prog   : this.html.querySelector( "#ToastNotification-progress" ),
+			progbar: this.html.querySelector( "#ToastNotification-progress-bar" ),
+			progval: this.html.querySelector( "#ToastNotification-progress-value" ),
+			ok     : this.html.querySelector( "#ToastNotification-ok" )
 		};
 
 		this.domTree.root.addEventListener( "transitionend", ( e ) => {
@@ -45,7 +55,7 @@ export default class ToastNotification {
 		return this.domTree.root;
 	}
 
-	show( text, interactive = false, async = false )
+	#show( text, interactive = false, progress = false, async = false )
 	{
 		let promise;
 
@@ -64,16 +74,31 @@ export default class ToastNotification {
 			this.domTree.ok.hidden = true;
 			this.timerId = setTimeout( () => this.#close(), 3000 );
 		}
+
+		this.domTree.prog.hidden = ! progress;
 		
 		this.domTree.root.classList.replace( "ToastNotification-hide", "ToastNotification-show" );
 
-		//requestAnimationFrame( () => {
-		//	requestAnimationFrame( () => {
-		//		this.domTree.root.classList.replace( "ToastNotification-hide", "ToastNotification-show" );
-		//	} );
-		//} );
-
 		return promise;
+	}
+
+	show( text, interactive, async )
+	{
+		return this.#show( text, interactive, false, async );
+	}
+	
+	showProgress( text, value, max, async )
+	{
+		const t = Date.now();
+
+		if( t - this.lastProgress >= 100 || value === 0 || max === value ){
+			this.domTree.progbar.max = max;
+			this.domTree.progbar.value = value;
+			this.domTree.progval.textContent = `${parseInt( value / max * 100, 10 )}%`;
+			this.lastProgress = t;
+		}
+
+		return this.#show( text, false, true, async );
 	}
 
 	hide()

@@ -174,14 +174,14 @@ function update_scroll_anchor()
 async function request_permission( message, dirs )
 {
 	let r = true;
-	let denied_dirs = await mWorkspace.checkPermission( dirs );
+	let denied_dirs = await mWorkspace.checkPermissionAsync( dirs );
 	while( denied_dirs.length ){
-		r = await mDialog.confirm(
+		r = await mDialog.confirmAsync(
 			[ message, `あと ${denied_dirs.length} フォルダ` ],
 			"alert", 
 			{
 				handler: async () => {
-					denied_dirs = await mWorkspace.requestPermission( denied_dirs );
+					denied_dirs = await mWorkspace.requestPermissionAsync( denied_dirs );
 					return true;
 				}
 			} 
@@ -227,7 +227,7 @@ async function render_multipick_list( rootdir )
 	multipick_list.replaceChildren( fragment );
 
 	if( ! multipick_dirs.length ){
-		mDialog.message(
+		mDialog.messageAsync(
 			[
 				"指定された場所に追加できるフォルダが見つかりません。",
 				"特定のフォルダを追加する場合は「フォルダを追加」を使用してください。"
@@ -235,7 +235,7 @@ async function render_multipick_list( rootdir )
 			"alert"
 		);
 		return;
-	} else if( ! await multipick_dialog.confirm() ){
+	} else if( ! await multipick_dialog.confirmAsync() ){
 		return;
 	}
 
@@ -247,7 +247,7 @@ async function render_multipick_list( rootdir )
 	if( ! await request_permission( "フォルダへのアクセス許可が必要です。", target_dirs ) ){
 		return;
 	}
-	await mWorkspace.adds( target_dirs );
+	await mWorkspace.addsAsync( target_dirs );
 }
 
 function render_sort_list( focus_gid = null, focus_direction = null )
@@ -489,7 +489,7 @@ async function confirm_workspace_name( expl )
 	p.appendChild( input_name );
 
 	let name;
-	const r = await mDialog.confirm( [ expl, "ワークスペース名", p ], "", {
+	const r = await mDialog.confirmAsync( [ expl, "ワークスペース名", p ], "", {
 			handler: () => {
 				name = input_name.value.trim();
 				return name.length;
@@ -501,13 +501,13 @@ async function confirm_workspace_name( expl )
 
 	if( r ){
 	    if( name.length > 32 ){
-			await mDialog.message( `ワークスペース名が長すぎます: ${name.length} / 32` );
+			await mDialog.messageAsync( `ワークスペース名が長すぎます: ${name.length} / 32` );
 			return null;
    		}
 
 		// biome-ignore lint/suspicious/noControlCharactersInRegex: 入力のチェック
 		if( /[\u0000-\u001F\u007F]/.test( name ) ){
-			await mDialog.message( `ワークスペース名に使用できない文字が含まれています。`)
+			await mDialog.messageAsync( `ワークスペース名に使用できない文字が含まれています。`)
 			return null;
 		}
 
@@ -527,15 +527,15 @@ document.getElementById( "policy-ok" ).addEventListener( "click", () => {
 } );
 
 document.getElementById( "add-single" ).addEventListener( "click", async () => {
-	await mWorkspace.add( await mWorkspace.getDirByFilePicker( ...mDirPickerParams ) );
+	await mWorkspace.addAsync( await mWorkspace.getDirByFilePickerAsync( ...mDirPickerParams ) );
 } );
 
 document.getElementById( "add-multi" ).addEventListener( "click", async () => {
-	await render_multipick_list( await mWorkspace.getDirByFilePicker( ...mDirPickerParams ) );
+	await render_multipick_list( await mWorkspace.getDirByFilePickerAsync( ...mDirPickerParams ) );
 } );
 
 document.getElementById( "reset" ).addEventListener( "click", async () => {
-	const r = await mDialog.confirm( [
+	const r = await mDialog.confirmAsync( [
 			"すべての設定とワークスペースを初期化します。",
 			"この操作は取り消せません。",
 			"",
@@ -545,7 +545,7 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 		{
 			handler: async () => {
 				try {
-					await mWorkspace.close();
+					await mWorkspace.closeAsync();
 
 					const db_list = await indexedDB.databases();
 					for( const db of db_list ){
@@ -570,7 +570,7 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 	);
 
 	if( r ){
-		await mDialog.message( [
+		await mDialog.messageAsync( [
 				"すべての設定が削除されました。",
 				"",
 				"アプリケーションを今後使用しない場合は、このままタブまたはウィンドウを閉じてください。",
@@ -582,30 +582,19 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 } );
 
 document.getElementById( "workspace-rebuild" ).addEventListener( "click", async () => {
-	const r = await mDialog.confirm( [
+	const r = await mDialog.confirmAsync( [
 		"ワークスペースの再構築を行うと画像のサムネイルを再作成します。",
 		"これには時間がかかる場合があります。"
 	].join( "\n" ), "alert" );
 
 	if( r ){
-		await mWorkspace.close( true );
+		await mWorkspace.closeAsync( true );
 		await open_workspace( mWorkspace.id )
 	}
 } );
 
 document.getElementById( "sort" ).addEventListener( "click", async () => {
-	//TODO
-	if( mWorkspace.isTiling() ){
-		mDialog.message( [
-			"画像配置中にソートするとバグるので一時封鎖中です。",
-			"しばらくお待ちください。",
-			"",
-			"(修正予定)"
-		].join( "\n" ), "alert" );
-		return;
-	}
-
-	mDraftOrder = [ ...mWorkspace.order() ];
+	mDraftOrder = [ ...mWorkspace.getOrder() ];
 	render_sort_list();
 	document.getElementById( "sort-modal" ).showModal();
 } );
@@ -632,13 +621,21 @@ document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
 	ok_button.disabled     = true;
 	cancel_button.disabled = true;
 
-	try{
-		mWorkspace.order( mDraftOrder );
-		mWorkspace.reCalcTiling();
-		setLocalStorage( "workspace-sort", [ mWorkspace.order(), mWorkspace.id ] );
+	try{		
+		mNotification.show( "フォルダ表示順を並び変えています..." );
 
-		document.getElementById( "sort-modal" ).close();
-		mNotification.show( "フォルダの表示順を更新しました。" );
+		await mWorkspace.orderAsync( mDraftOrder );
+		await mWorkspace.reCalcTilingAsync();
+		setLocalStorage( "workspace-sort", [ mWorkspace.getOrder(), mWorkspace.id ] );
+
+		if( mWorkspace.isTilingAsync() ){
+			mDialog.messageAsync( [
+				"画像配置中に並び替えを行ったため",
+				"一時的にギャラリー内に画像が表示されない場合があります。",
+				"",
+				"読み込みまでしばらくお待ちください..."
+			].join( "\n" ), "alert" );
+		}
 	} finally{
 		ok_button.disabled     = false;
 		cancel_button.disabled = false;
@@ -677,19 +674,19 @@ document.getElementById( "workspace-create" ).addEventListener( "click", async (
 
 	const ws = create_workspace( name );
 	if( ws ){
-		await mWorkspace.close();
+		await mWorkspace.closeAsync();
 		await open_workspace( ws );	
 	}
 } );
 
 document.getElementById( "workspace-remove" ).addEventListener( "click", async () => {
-	const r = await mDialog.confirm( `${mWorkspace.name} ワークスペースを削除しようとしています。`, "alert" );
+	const r = await mDialog.confirmAsync( `${mWorkspace.name} ワークスペースを削除しようとしています。`, "alert" );
 
 	if( r ){
 		delete mWorkspaceStore[mWorkspace.id];
 
-		await mWorkspace.close();
-		await mWorkspace.clearDatabase();
+		await mWorkspace.closeAsync();
+		await mWorkspace.clearDatabaseAsync();
 
 		setLocalStorage( "workspaces", mWorkspaceStore );
 		setLocalStorage( "workspace-sort", [ null, mWorkspace.id ] );
@@ -724,7 +721,7 @@ function resize_observer()
 				await p;
 				if( a.signal.aborted ) return;
 
-				promise = mWorkspace.reCalcTiling( width, a.signal );
+				promise = mWorkspace.reCalcTilingAsync( width, a.signal );
 				await promise;
 				if( a.signal.aborted ) return;
 
@@ -768,7 +765,10 @@ async function open_workspace( ws_id )
 		setLocalStorage( "workspaces", mWorkspaceStore );
 	}
 
-	await mWorkspace.open( sort_order );
+	mWorkspace.user.progressTotal  = 0;
+	mWorkspace.user.progressLoaded = 0;
+
+	await mWorkspace.openAsync( sort_order );
 
 	setLocalStorage( "last-workspace", ws );
 
@@ -782,16 +782,38 @@ async function open_workspace( ws_id )
 		setLocalStorage( "workspace-sort", [ e.detail.order, e.detail.id ] );
 	} );
 
-	mWorkspace.addEventListener( "it_findimages", () => {
-		update_status();
-	} );
-
 	mWorkspace.addEventListener( "it_knowndir", async ( e ) => {
+		mWorkspace.user.progressLoaded++;
 		mNotification.show( `フォルダ "${e.detail.dir.name}" は既にワークスペースに追加されています。` );
 	} );
 
-	mWorkspace.addEventListener( "it_preloadimage", ( e ) => {
-		mNotification.show( `${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.image.fileHandle.name}` );
+	mWorkspace.addEventListener( "it_add", ( e ) => {
+		mWorkspace.user.progressTotal += e.detail.dirs.length;
+	} );
+
+	mWorkspace.addEventListener( "it_findimages", ( e ) => {
+		mNotification.show( `フォルダ "${e.detail.dir.name}" を読み込み中...` );
+	} );
+
+	mWorkspace.addEventListener( "it_foundimages", ( e ) => {
+		update_status();
+		mWorkspace.user.progressLoaded++;
+		mWorkspace.user.progressTotal += e.detail.imageCount;
+	} );
+
+	mWorkspace.addEventListener( "it_loadimage", ( e ) => {
+		mWorkspace.user.progressLoaded++;
+		
+		mNotification.showProgress(
+			`${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.image.fileHandle.name.slice( -32 )}`,
+			mWorkspace.user.progressLoaded,
+			mWorkspace.user.progressTotal
+		 );
+	} );
+
+	mWorkspace.addEventListener( "it_sort_complete", () => {
+		document.getElementById( "sort-modal" ).close();
+		mNotification.show( "フォルダの表示順を更新しました。" );
 	} );
 
 	mWorkspace.addEventListener( "click", async ( e ) => {
@@ -815,14 +837,14 @@ async function open_workspace( ws_id )
 	observer.observe( mWorkspace.getRootElement() );
 
 	// 登録ディレクトリのアクセス許可をチェック
-	const denied_dirs = await mWorkspace.prepareToLoad();
+	const denied_dirs = await mWorkspace.prepareToLoadAsync();
 	if( ! await request_permission( "画像を再表示するにはアクセス許可が必要です。", denied_dirs ) ){
-		mWorkspace.close();
+		await mWorkspace.closeAsync();
 		return;
 	}
 
 	// 画像をロード
-	if( ! await mWorkspace.load( mWorkspaceStore[mWorkspace.id].scrollPos ) ) update_status();
+	if( ! await mWorkspace.loadAsync( mWorkspaceStore[mWorkspace.id].scrollPos ) ) update_status();
 }
 
 document.addEventListener( "DOMContentLoaded", async () => {
@@ -842,7 +864,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 			button.type = "button";
 			button.textContent = mWorkspaceStore[ws].name;
 			button.addEventListener( "click", async () => {
-				await mWorkspace.close();
+				await mWorkspace.closeAsync();
 				await open_workspace( ws )
 			} );
 

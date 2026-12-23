@@ -185,10 +185,10 @@ export default class PicView{
 			}
 		} );
 
-		this.domTree.pip.addEventListener( "click", () => this.#createPip() );
+		this.domTree.pip.addEventListener( "click", () => this.#createPipAsync() );
 	}
 
-	async #createPip()
+	async #createPipAsync()
 	{
 		const pip = await this.window.documentPictureInPicture.requestWindow( { width: 400, height: 400 } );
 

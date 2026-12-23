@@ -84,7 +84,7 @@ export default class MessageDialog
 		return messages;
 	}
 
-	message( messages, class_name )
+	messageAsync( messages, class_name )
 	{
 		messages = this.#prepareToShow( messages, class_name );
 
@@ -108,7 +108,7 @@ export default class MessageDialog
 		} );
 	}
 
-	confirm( messages, class_name = "", options = {} )
+	confirmAsync( messages, class_name = "", options = {} )
 	{
 		messages = this.#prepareToShow( messages, class_name );
 

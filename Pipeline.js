@@ -10,7 +10,7 @@ export default class Pipeline
 		this.#job = job;
 	}
 
-	async #work()
+	async #workAsync()
 	{
 		this.#abort = new AbortController();
 			
@@ -32,7 +32,7 @@ export default class Pipeline
 
 	post( data ){
 		this.#queue.push( data );
-		if( ! this.#worker ) this.#worker = this.#work();
+		if( ! this.#worker ) this.#worker = this.#workAsync();
 	}
 
 	abort()
@@ -40,7 +40,7 @@ export default class Pipeline
 		this.#abort?.abort();
 	}
 
-	isBusy()
+	isBusyAsync()
 	{
 		return this.#worker;
 	}

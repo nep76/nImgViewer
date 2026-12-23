@@ -21,8 +21,8 @@ export default class ImageTile
 		this.thumbWorkerPromise  = null;
 
 		this.job = {
-			findImages: new Pipeline( ( data, signal ) => this.#jobFindImages( data, signal ) ),
-			loadImage : new Pipeline( ( data, signal ) => this.#jobLoadImage( data, signal ) ),
+			findImages: new Pipeline( ( data, signal ) => this.#jobFindImagesAsync( data, signal ) ),
+			loadImage : new Pipeline( ( data, signal ) => this.#jobLoadImageAsync( data, signal ) ),
 		};
 
 		this.#init();
@@ -36,10 +36,11 @@ export default class ImageTile
 		this.images         = [];
 		this.thumbCache     = {};
 
-		this.displayReady = true;
-		this.displayIndex = 0;
-
-		this.#initTilingContext( this );
+		this.pendingReorder = null;
+		this.displayReady   = true;
+		this.displayIndex   = 0;
+		this.displayContext = {};
+		this.#initTilingContext( this.displayContext );
     }
 
 	#initTilingContext( dic ){
@@ -59,16 +60,26 @@ export default class ImageTile
 			this.galleryStyle.paddingRight = parseFloat( gallery_style.paddingRight );
 		}
 		
-		if( ! this.galleryWidth && ! width){
+		if( ! this.galleryWidth && ! width ){
 			width = this.rootElement.getBoundingClientRect().width;
 		}
 		
-		if( width ) this.galleryWidth = width - this.galleryStyle.paddingLeft - this.galleryStyle.paddingRight;
+		if( width ){
+			this.galleryWidth = width - this.galleryStyle.paddingLeft - this.galleryStyle.paddingRight;
+		}
 	}
 
-	async #jobFindImages( data )
+	async #jobFindImagesAsync( data )
 	{
 		const [dir_handle, gid, signal] = data;
+
+		
+		this.rootElement.dispatchEvent( new CustomEvent( "it_findimages", {
+			detail: {
+				dir: dir_handle,
+				groupId: gid,
+			}
+		} ) );
 
 		const new_images = [];
 		const imgs_cnt   = await this.#findImageFilesAsync( new_images, dir_handle, gid, signal );
@@ -86,9 +97,9 @@ export default class ImageTile
 
 		this.images.push( ...new_images );
 
-		this.rootElement.dispatchEvent( new CustomEvent( "it_findimages", {
+		this.rootElement.dispatchEvent( new CustomEvent( "it_foundimages", {
 			detail: {
-				dirHandle: dir_handle,
+				dir: dir_handle,
 				groupId: gid,
 				imageCount: imgs_cnt,
 				images: new_images
@@ -98,7 +109,7 @@ export default class ImageTile
 		this.job.loadImage.post( [ new_images, signal ] );
 	}
 
-	async #jobLoadImage( data )
+	async #jobLoadImageAsync( data )
 	{
 		const [images, signal] = data;
 
@@ -258,7 +269,7 @@ export default class ImageTile
 		return this.rootElement;
 	}
 
-	#tiling( image, ctx = this )
+	#tiling( image, ctx = this.displayContext )
 	{
 		let cur_width = 0, cur_ratio = 0;
 
@@ -299,7 +310,7 @@ export default class ImageTile
     	ctx.lineEnd++;
 	}
 
-	#tiling_finish( ctx = this )
+	#tiling_finish( ctx = this.displayContext )
 	{
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
 			if( ! this.images[i] ) break;
@@ -318,20 +329,21 @@ export default class ImageTile
 		this.#initTilingContext( ctx );
 		this.#updateGalleryWidth( width );
 
-		let cts_start = performance.now();
+		let cts_start = Date.now();
 		
 		for( let i = 0; i < this.images.length && this.images[i].ready; i++ ){
 			if( signal?.aborted ) return;
 
 			this.#tiling( this.images[i], ctx );
 
-			if( performance.now() - cts_start >= 8 ){
+			if( Date.now() - cts_start >= 8 ){
 				await new Promise( requestAnimationFrame );
-				cts_start = performance.now();
+				cts_start = Date.now();
 			}
 		}
 
 		this.#tiling_finish( ctx );
+		this.displayContext = ctx;
 	}
 
 	async #workerPoolAsync( array, start_index, maxjobs, cb, signal )
@@ -473,12 +485,12 @@ export default class ImageTile
 
 			const t_base_height = this.baseHeight * 2;
 
-			await this.waitForParseImages();
+			await this.waitForParseImagesAsync();
 
 			while( ! signal?.aborted ){
 				const pending = [];
 
-				await this.waitForParseImages();
+				await this.waitForParseImagesAsync();
 
 				for( let i = 0; i < this.images.length; i++ ){
 					if( this.thumbCache[this.images[i].thumbKey] && ( ! this.thumbCache[this.images[i].thumbKey].data.done ) ){
@@ -491,7 +503,7 @@ export default class ImageTile
 				await ImageTile.#sleep( 100 );
 				
 				await this.#workerPoolAsync( pending, 0, 4, async ( image, sig ) => {
-					await this.waitForParseImages();
+					await this.waitForParseImagesAsync();
 
 					if( sig?.aborted || ( ! image.ready ) ) return true;
 
@@ -520,6 +532,7 @@ export default class ImageTile
 								canvas_arr[i].ctx.imageSmoothingQuality = "high";
 							}
 
+							// biome-ignore lint/suspicious/noAssignInExpressions: 多段サムネイル
 							while( ( canvas_height *= 0.5 ) > target_height ){
 								canvas_width *= 0.5
 								canvas_arr[canvas_index].canvas.width  = canvas_width;
@@ -593,7 +606,7 @@ export default class ImageTile
 		this.#updateGalleryWidth();
 
 		try{
-			let cts_start = performance.now();
+			let cts_start = Date.now();
 
 			while( this.images[this.displayIndex]?.ready ){
 				const image = this.images[this.displayIndex];
@@ -603,12 +616,21 @@ export default class ImageTile
 
 				this.displayIndex++;
 
-				if( performance.now() - cts_start >= 8 ){
+				if( Date.now() - cts_start >= 8 ){
 					await new Promise( requestAnimationFrame );
-					cts_start = performance.now();
+					if( this.pendingReorder ){
+						await this.#reorderAsync( this.pendingReorder );
+						this.pendingReorder = null;
+					}
+					cts_start = Date.now();
 				}
 			}
 		} finally{
+			if( this.pendingReorder ){
+				await this.#reorderAsync( this.pendingReorder );
+				this.pendingReorder = null;
+			}
+
 			this.displayReady = true;
 
 			if( this.images[this.displayIndex]?.ready ){
@@ -619,8 +641,15 @@ export default class ImageTile
 
     addImagesByDirHandles( dirs, signal )
     {
-		for( const dir of dirs ){
-			this.job.findImages.post( [ dir.dirHandle, dir.gid, signal ] );
+		if( dirs ){
+			this.rootElement.dispatchEvent( new CustomEvent( "it_add", {
+				detail: {
+					dirs: dirs
+				}
+			} ) );
+			for( const dir of dirs ){
+				this.job.findImages.post( [ dir.dirHandle, dir.gid, signal ] );
+			}
 		}
     }
 
@@ -643,10 +672,10 @@ export default class ImageTile
 		await this.idh.removeStoreAsync( "thumbCache" );
 	}
 
-	waitForParseImages()
+	waitForParseImagesAsync()
 	{
-		const find_images = this.job.findImages.isBusy();
-		const load_image  = this.job.loadImage.isBusy();
+		const find_images = this.job.findImages.isBusyAsync();
+		const load_image  = this.job.loadImage.isBusyAsync();
 
 		if( find_images || load_image ){
 			return Promise.all( [ find_images, load_image ] );
@@ -655,7 +684,7 @@ export default class ImageTile
 		}
 	}
 
-	waitForCreateThumbnails()
+	waitForCreateThumbnailsAsync()
 	{
 		return this.thumbWorkerPromise;
 	}
@@ -681,7 +710,7 @@ export default class ImageTile
 		return this.groupInfo[gid];
 	}
 
-	reorderGroups( gid_order )
+	async #reorderAsync( gid_order )
 	{
 		if( ! this.images.length ) return;
 
@@ -693,21 +722,30 @@ export default class ImageTile
 		);
 
 		const fragment = document.createDocumentFragment();
-		let ready_count = 0;
 
-		for( let i = 0; i < this.images.length; i++ ){
-			const img = this.images[i];
-			if( img.element ){
-				img.element.dataset.index = i;
-				if( img.ready ){
-					fragment.appendChild( img.element );
-					ready_count++;
-				}
+		let i;
+		for( i = 0; i < this.images.length; i++ ){
+			if( this.images[i].ready ){
+				fragment.appendChild( this.images[i].element );
+			} else{
+				break;
 			}
 		}
-
+		this.displayIndex = i;
 		this.rootElement.replaceChildren( fragment );
-		this.displayIndex = ready_count;
+
+		await this.reCalcTilingAsync()
+
+		this.rootElement.dispatchEvent( new CustomEvent( "it_sort_complete" ) );
+	}
+
+	async reorderGroupsAsync( gid_order )
+	{
+		if( ! this.displayReady ){
+			this.pendingReorder = gid_order;
+		} else{
+			await this.#reorderAsync( gid_order );
+		}
 	}
 
     addEventListener( event, cb, flags )
