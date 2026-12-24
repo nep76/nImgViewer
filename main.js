@@ -18,6 +18,8 @@ let mWorkspace;
 let mDraftOrder = [];
 let mDragSrcGid = null;
 
+const mPicViewCache = new Map();
+
 const mScrollAnchor = {
 	image: null,
 	ratioTop: 0,
@@ -408,6 +410,15 @@ function render_sort_list( focus_gid = null, focus_direction = null )
 	if( focus_target ) focus_target.focus();
 }
 
+function lock_workspace_ui( lock )
+{
+	const elems = document.querySelectorAll( "[data-ws-required]" );
+	for( const e of elems ){
+		e.inert    = lock;
+		e.disabled = lock;
+	}
+}
+
 function create_workspace( name, id = null )
 {
 	const ws = id ?? `${mAppName}-${crypto.randomUUID()}`;
@@ -463,20 +474,29 @@ function apply_theme( theme )
 	return true;
 }
 
-async function prepare_picview_async( cur )
+async function prepare_picview_async( img )
 {
-	if( ! cur ) throw new Error( `prepare_picview_async failed: ${cur}` );
+	if( ! img ) throw new Error( `prepare_picview_async failed: ${img}` );
 
-	const [ prev, next ] = [ cur.element.previousElementSibling, cur.element.nextElementSibling ];
+	const [ prev, next ] = [ img.previousElementSibling, img.nextElementSibling ];
 
-	if( ! cur.user.origUrl ){
-		await cur.getFileObjAsync();
-		cur.user.origUrl = URL.createObjectURL( cur.fileObj );
+	if( mPicViewCache.has( img ) ){
+		const cache = mPicViewCache.get( img );
+		mPicViewCache.delete( img );
+		mPicViewCache.set( img, cache );
+	} else{
+		if( mPicViewCache.size >= 8 ){
+			const rm_key = mPicViewCache.keys().next().value;
+			URL.revokeObjectURL( mPicViewCache.get( rm_key ) );
+			mPicViewCache.delete( rm_key );
+		}
+		await img.imageTileObj.getFileObjAsync();
+		mPicViewCache.set( img, URL.createObjectURL( img.imageTileObj.fileObj ) );
 	}
 
-	mPicView.user.curImage  = cur;
-	mPicView.user.prevImage = prev ? prev.imageTileObj : null;
-	mPicView.user.nextImage = next ? next.imageTileObj : null;
+	mPicView.user.curImage  = img;
+	mPicView.user.prevImage = prev;
+	mPicView.user.nextImage = next;
 }
 
 async function confirm_workspace_name( expl )
@@ -492,7 +512,7 @@ async function confirm_workspace_name( expl )
 	const r = await mDialog.confirmAsync( [ expl, "ワークスペース名", p ], "", {
 			handler: () => {
 				name = input_name.value.trim();
-				return name.length;
+				return name.length === 0 ? undefined : true;
 			},
 			focus: "none",
 			enterToConfirm: true
@@ -544,30 +564,33 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 		"alert",
 		{
 			handler: async () => {
-				try {
-					await mWorkspace.closeAsync();
+				await close_workspace();
 
-					const db_list = await indexedDB.databases();
-					for( const db of db_list ){
-						await new Promise( ( resolve, reject ) => {
-							const req = indexedDB.deleteDatabase( db.name );
+				const db_list = await indexedDB.databases();
+				for( const db of db_list ){
+					await new Promise( ( resolve, reject ) => {
+						const req = indexedDB.deleteDatabase( db.name );
 
-							req.onsuccess = resolve;
-							req.onerror   = () => reject( req.error );
-							req.onblocked = () => reject( new Error( "Failed to delete db: Blocked" ) );
-						} );
-					}
-					localStorage.clear();
-					mWorkspaceStore = {};
-				} catch( e ){
-					console.error( e );
-				} finally{
-					mNotification.show( "すべての設定が削除されました。" );
+						req.onsuccess = resolve;
+						req.onerror   = () => reject( req.error );
+						req.onblocked = () => reject( new Error( "Failed to delete db: Blocked" ) );
+					} );
 				}
+				localStorage.clear();
+				mWorkspaceStore = {};
+				mNotification.show( "すべての設定が削除されました。" );
 				return true;
 			}
 		}
-	);
+	).catch( ( e ) => {
+		mDialog.messageAsync( [
+			"設定の削除に失敗しました。",
+			"",
+			e.stack || `${e.name}: ${e.message}`
+		].join( "\n" ), "alert" );
+
+		return false;
+	} );
 
 	if( r ){
 		await mDialog.messageAsync( [
@@ -588,7 +611,7 @@ document.getElementById( "workspace-rebuild" ).addEventListener( "click", async 
 	].join( "\n" ), "alert" );
 
 	if( r ){
-		await mWorkspace.closeAsync( true );
+		await close_workspace( true );
 		await open_workspace( mWorkspace.id )
 	}
 } );
@@ -674,7 +697,7 @@ document.getElementById( "workspace-create" ).addEventListener( "click", async (
 
 	const ws = create_workspace( name );
 	if( ws ){
-		await mWorkspace.closeAsync();
+		await close_workspace();
 		await open_workspace( ws );	
 	}
 } );
@@ -685,7 +708,7 @@ document.getElementById( "workspace-remove" ).addEventListener( "click", async (
 	if( r ){
 		delete mWorkspaceStore[mWorkspace.id];
 
-		await mWorkspace.closeAsync();
+		await close_workspace();
 		await mWorkspace.clearDatabaseAsync();
 
 		setLocalStorage( "workspaces", mWorkspaceStore );
@@ -768,8 +791,22 @@ async function open_workspace( ws_id )
 	mWorkspace.user.progressTotal  = 0;
 	mWorkspace.user.progressLoaded = 0;
 
-	await mWorkspace.openAsync( sort_order );
+	try{
+		await mWorkspace.openAsync( sort_order );
+	} catch( e ){
+		lock_workspace_ui( true );
+		console.error( e );
 
+		mDialog.messageAsync( [
+			"ワークスペースを開けませんでした。",
+			"",
+			e.stack || `${e.name}: ${e.message}`
+		].join( "\n" ), "alert" );
+
+		return;
+	}
+
+	lock_workspace_ui( false );
 	setLocalStorage( "last-workspace", ws );
 
 	// イベントハンドラ
@@ -792,13 +829,21 @@ async function open_workspace( ws_id )
 	} );
 
 	mWorkspace.addEventListener( "it_findimages", ( e ) => {
-		mNotification.show( `フォルダ "${e.detail.dir.name}" を読み込み中...` );
+		mNotification.showProgress(
+			`フォルダ "${e.detail.dir.name}" を読み込み中...`,
+			mWorkspace.user.progressLoaded,
+			mWorkspace.user.progressTotal
+		 );
 	} );
 
 	mWorkspace.addEventListener( "it_foundimages", ( e ) => {
 		update_status();
 		mWorkspace.user.progressLoaded++;
 		mWorkspace.user.progressTotal += e.detail.imageCount;
+	} );
+
+	mWorkspace.addEventListener( "it_preloadimage", ( e ) => {
+		e.detail.image.element.imageTileObj = e.detail.image;
 	} );
 
 	mWorkspace.addEventListener( "it_loadimage", ( e ) => {
@@ -820,9 +865,9 @@ async function open_workspace( ws_id )
 		const img = e.target.closest( "img" );
 		if( ! img || ! mWorkspace.getRootElement().contains( img ) ) return;
 		
-		await prepare_picview_async( img.imageTileObj );
+		await prepare_picview_async( img );
 
-		mPicView.setUrl( img.imageTileObj.user.origUrl );
+		mPicView.setUrl( mPicViewCache.get( img ) );
 		mPicView.show();
 	} );
 
@@ -839,12 +884,33 @@ async function open_workspace( ws_id )
 	// 登録ディレクトリのアクセス許可をチェック
 	const denied_dirs = await mWorkspace.prepareToLoadAsync();
 	if( ! await request_permission( "画像を再表示するにはアクセス許可が必要です。", denied_dirs ) ){
-		await mWorkspace.closeAsync();
+		await close_workspace();
 		return;
 	}
 
 	// 画像をロード
 	if( ! await mWorkspace.loadAsync( mWorkspaceStore[mWorkspace.id].scrollPos ) ) update_status();
+
+	await mWorkspace.isBusyAsync();
+	await mWorkspace.cleanupThumbsAsync().catch( ( e ) => {
+		mDialog.messageAsync( [
+			"未使用サムネイルのクリーンアップに失敗しました。",
+			"",
+			e.stack || `${e.name}: ${e.message}`
+		].join( "\n" ), "alert" );
+	} );
+}
+
+async function close_workspace( clear_cache )
+{
+	await mWorkspace.closeAsync( clear_cache );
+
+	mPicView.hide();
+
+	for ( const url_obj of mPicViewCache.values() ) {
+		URL.revokeObjectURL( url_obj );
+	}
+	mPicViewCache.clear();
 }
 
 document.addEventListener( "DOMContentLoaded", async () => {
@@ -864,11 +930,11 @@ document.addEventListener( "DOMContentLoaded", async () => {
 			button.type = "button";
 			button.textContent = mWorkspaceStore[ws].name;
 			button.addEventListener( "click", async () => {
-				await mWorkspace.closeAsync();
+				await close_workspace();
 				await open_workspace( ws )
 			} );
 
-			if( ws === mWorkspace.id ) button.disabled = true;
+			if( mWorkspace.isOpened() && ws === mWorkspace.id ) button.disabled = true;
 
 			li.appendChild( button );
 			fragment.appendChild( li );
@@ -904,10 +970,10 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	} );
 	
 	mPicView.addEventListener( "pv_move", async ( e ) => {
-		const cur = e.detail.action === "previous" ? mPicView.user.prevImage : mPicView.user.nextImage;
+		const img = e.detail.action === "previous" ? mPicView.user.prevImage : mPicView.user.nextImage;
 	
-		await prepare_picview_async( cur );
-		mPicView.setUrl( cur.user.origUrl );
+		await prepare_picview_async( img );
+		mPicView.setUrl( mPicViewCache.get( img ) );
 	} );
 
 	window.addEventListener( "scrollend", () => update_scroll_anchor() );
@@ -915,6 +981,8 @@ document.addEventListener( "DOMContentLoaded", async () => {
 	document.body.appendChild( mPicView.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
 	document.body.appendChild( mDialog.getRootElement() );
+
+	lock_workspace_ui( true );
 
 	await open_workspace();
 } );

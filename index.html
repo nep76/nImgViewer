@@ -23,7 +23,7 @@
 				<ul id="menu-workspaces-items"></ul>
 			</div>
 		</div>
-		<div class="popup-menu">
+		<div class="popup-menu" data-ws-required>
 			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-add" id="add" title="フォルダを追加">フォルダを追加</button>
 
 			<div class="popup-menu-list" id="menu-add" hidden>
@@ -38,12 +38,12 @@
 
 			<div class="popup-menu-list" id="menu-settings" hidden>
 				<ul>
-					<li class="menu-settings-sort"><button type="button" id="sort">並び替え</button></li>
+					<li class="menu-settings-sort"><button type="button" id="sort" data-ws-required>並び替え</button></li>
 				</ul>
 				<ul>
 					<li class="menu-settings-ws-add"><button type="button" id="workspace-create">新しいワークスペース</button></li>
-					<li><button type="button" id="workspace-rename">ワークスペースの名前を変更</button></li>
-					<li><button type="button" id="workspace-rebuild">ワークスペースを再構築</button></li>
+					<li><button type="button" id="workspace-rename" data-ws-required>ワークスペースの名前を変更</button></li>
+					<li><button type="button" id="workspace-rebuild" data-ws-required>ワークスペースを再構築</button></li>
 					<li class="menu-settings-ws-del"><button type="button" id="workspace-remove" class="popup-menu-item-critical">ワークスペースを削除</button></li>
 				</ul>
 				<ul>
@@ -108,7 +108,7 @@
 	</dialog>
 
 	<footer>
-		<p>nImgViewer v261222 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
+		<p>nImgViewer v261224 © 2026 nep · github: <a href="https://github.com/nep76/nImgViewer">nep76/nImgViewer</a> · <button type="button" id="invoke-policy-modal" commandfor="policy-modal" command="show-modal">Privacy</button></p>
 	</footer>
 
 </body>

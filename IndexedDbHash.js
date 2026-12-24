@@ -1,21 +1,23 @@
 
 export default class IndexedDbHash extends EventTarget
 {
+	#name = null;
+	#ver;
+	#keys;
 	constructor( ver, keys )
 	{
 		super();
 		
-		this.name = null;
-		this.ver  = ver;
-		this.keys = keys;
+		this.#ver  = ver;
+		this.#keys = keys;
   	}
 
-  	#open_db()
+  	openAsync()
   	{
-		if( this.name === null ) throw new Error( "Database name not set" );
+		if( this.#name === null ) throw new Error( "Database name not set" );
 
     	return new Promise( ( resolve, reject ) => {
-      		const req = indexedDB.open( this.name, this.ver );
+      		const req = indexedDB.open( this.#name, this.#ver );
 
     	  	req.onupgradeneeded = ( e ) => {
 	        	const db = req.result;
@@ -24,7 +26,7 @@ export default class IndexedDbHash extends EventTarget
         			db.deleteObjectStore( key );
     			}
 
-				for( const key of this.keys ){
+				for( const key of this.#keys ){
 					db.createObjectStore( key );
 				}
 
@@ -42,115 +44,138 @@ export default class IndexedDbHash extends EventTarget
     	} );
   	}
 
-	switch( name )
+	close( db )
 	{
-		if( name === null || name === undefined || name === "" ) throw new Error( "ImageDb: Database name required." );
-		this.name = name;
+		db.close();
 	}
 
-	async loadDataAsync( key, cb )
+	switchDb( name )
 	{
-		const db = await this.#open_db( key );
+		if( name === null || name === undefined || name === "" ) throw new Error( "Database name required." );
+		this.#name = name;
+	}
+
+	async #immediate( cb )
+	{
+		let db;
+		try{
+			db = await this.openAsync();
+			return await cb( db );
+		} finally{
+			if( db ) db.close();
+		}
+	}
+
+	async loadDataAsync( db, key, cb )
+	{
 		const data = {};
 
-		try{
-			await new Promise( ( resolve, reject ) => {
-				const tx  = db.transaction( key, "readonly" );
-				const req = tx.objectStore( key ).openCursor();
-				req.onsuccess = ( e ) => {
-					const cursor = e.target.result;
-					if( cursor ){
-						if( cb ){
+		await new Promise( ( resolve, reject ) => {
+			const tx  = db.transaction( key, "readonly" );
+			const req = tx.objectStore( key ).openCursor();
+			req.onsuccess = ( e ) => {
+				const cursor = e.target.result;
+				if( cursor ){
+					if( cb ){
+						try {
 							cb( cursor.key, cursor.value );
-						} else{
-							data[cursor.key] = cursor.value;
+						} catch( e ){
+							console.error( e );
 						}
-						cursor.continue();
 					} else{
-						resolve();
+						data[cursor.key] = cursor.value;
 					}
-				};
-				req.onerror = () => reject( req.error );
-				tx.onerror  = () => reject( tx.error );
-				tx.onabort  = tx.onerror;
-			} );
-		} finally{
-		  	db.close();
-		}
+					cursor.continue();
+				}
+			};
+			req.onerror = () => reject( req.error );
+			
+			tx.oncomplete = resolve;
+			tx.onerror    = () => reject( tx.error );
+			tx.onabort    = tx.onerror;
+		} );
+		
 		return cb ? null : data;
 	}
-
-	async storeDataAsync( key, dic )
+	async loadDataImmediateAsync( key, dic )
 	{
-		const db = await this.#open_db( key );
+		return await this.#immediate( async ( db ) => {
+			return await this.loadDataAsync( db, key, dic );
+		} );
+	}
 
-		try{
-			await new Promise( ( resolve, reject ) => {
-			  	const tx    = db.transaction( key, "readwrite" );
-			  	const store = tx.objectStore( key );
+	async saveDataAsync( db, key, dic )
+	{
+		await new Promise( ( resolve, reject ) => {
+		  	const tx    = db.transaction( key, "readwrite" );
+		  	const store = tx.objectStore( key );
 
-			  	for( const id of Object.keys( dic ) ){
-			    	store.put( dic[id], id );
-			  	}
+		  	for( const id of Object.keys( dic ) ){
+		    	store.put( dic[id], id );
+		  	}
 
-			  	tx.oncomplete = resolve;
-			  	tx.onerror = () => reject( tx.error );
-			  	tx.onabort = tx.onerror;
-			} );
-		} finally{
-		  	db.close();
-		}
+		  	tx.oncomplete = resolve;
+		  	tx.onerror = () => reject( tx.error );
+		  	tx.onabort = tx.onerror;
+		} );
 
 		return dic;
 	}
-
-	async removeDataAsync( key, id_arr )
+	async saveDataImmediateAsync( key, dic )
 	{
-		const db = await this.#open_db( key );
-
-		try{
-			await new Promise( ( resolve, reject ) => {
-			  	const tx    = db.transaction( key, "readwrite" );
-			  	const store = tx.objectStore( key );
-
-			  	id_arr.forEach( ( id ) => { store.delete( id ) } );
-
-			  	tx.oncomplete = resolve;
-			  	tx.onerror = () => reject( tx.error );
-			  	tx.onabort = tx.onerror;
-			} );
-		} finally{
-		  	db.close();
-		}
+		return await this.#immediate( async ( db ) => {
+			return await this.saveDataAsync( db, key, dic );
+		} );
 	}
 
-	async removeStoreAsync( key )
+	async removeDataAsync( db, key, id_arr )
 	{
-		const db = await this.#open_db();
-		
-		try{
-			await new Promise( ( resolve, reject ) => {
-				const tx    = db.transaction( key, "readwrite" );
-				const store = tx.objectStore( key );
+		await new Promise( ( resolve, reject ) => {
+		  	const tx    = db.transaction( key, "readwrite" );
+		  	const store = tx.objectStore( key );
 
-				store.clear();
+		  	id_arr.forEach( ( id ) => { store.delete( id ) } );
 
-				tx.oncomplete = resolve;
-			  	tx.onerror = () => reject( tx.error );
-			  	tx.onabort = tx.onerror;
-			} );
-		} finally{
-			db.close();
-		}
+		  	tx.oncomplete = resolve;
+		  	tx.onerror = () => reject( tx.error );
+		  	tx.onabort = tx.onerror;
+		} );
+
+	}
+	async removeDataImmediateAsync( key, id_arr )
+	{
+		return await this.#immediate( async ( db ) => {
+			return await this.removeDataAsync( db, key, id_arr );
+		} );
+	}
+
+	async removeStoreAsync( db, key )
+	{
+		await new Promise( ( resolve, reject ) => {
+			const tx    = db.transaction( key, "readwrite" );
+			const store = tx.objectStore( key );
+
+			store.clear();
+
+			tx.oncomplete = resolve;
+		  	tx.onerror = () => reject( tx.error );
+		  	tx.onabort = tx.onerror;
+		} );
+	}
+	async removeStoreImmediateAsync( key )
+	{
+		return await this.#immediate( async ( db ) => {
+			return await this.removeStoreAsync( db, key );
+		} );
 	}
 
 	async clearDbAsync()
 	{
-		const db = await this.#open_db();
+		const db = await this.openAsync();
 		db.close();
 
 		await new Promise( ( resolve, reject ) => {
-		    const req = indexedDB.deleteDatabase( this.name );
+		    const req = indexedDB.deleteDatabase( this.#name );
 
 		    req.onsuccess = resolve;
 		    req.onerror   = () => reject( req.error );

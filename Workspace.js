@@ -60,7 +60,7 @@ export default class Workspace
 			const i = this.#dirOrder.indexOf( e.detail.id );
 			if( i !== -1 ) this.#dirOrder.splice( i, 1 );
 
-			await this.#indexedDbHash.removeDataAsync( "dirs", [ e.detail.id ] ).catch( ( err ) => {
+			await this.#indexedDbHash.removeDataImmediateAsync( "dirs", [ e.detail.id ] ).catch( ( err ) => {
 				console.error( err );
 			} );
 		}) ;
@@ -93,8 +93,8 @@ export default class Workspace
 		this.#state.isOpened = new AbortController();
 
 		let load_thumbs;
-		try{
-			this.#indexedDbHash.switch( this.id );
+		try{			
+			this.#indexedDbHash.switchDb( this.id );
 
 			if( this.#rebuildCache ){
 				this.#rebuildCache = false;
@@ -103,22 +103,22 @@ export default class Workspace
 
 			load_thumbs = this.#imageTile.loadThumbsFromDbAsync();
 
-			this.#state.restoreDirs  = await this.#indexedDbHash.loadDataAsync( "dirs" );
-			this.#state.restoreOrder = dir_order;
+			this.#state.restoreDirs  = await this.#indexedDbHash.loadDataImmediateAsync( "dirs" );
 
-			const keys = Object.keys( this.#state.restoreDirs );
-			if( keys.length !== this.#state.restoreOrder.length ){
-				for( const key of keys ){
-					if( ! this.#state.restoreOrder.includes( key ) ) this.#state.restoreOrder.push( key );
-				}
+			const order_keys = [];
+			for( const key of dir_order ){
+				if( this.#state.restoreDirs[key] && ! order_keys.includes( key ) ) order_keys.push( key );
 			}
+			for( const key of Object.keys( this.#state.restoreDirs ) ){
+				if( ! order_keys.includes( key ) ) order_keys.push( key );
+			}
+
+			this.#state.restoreOrder = order_keys;
 
 			window.addEventListener( "scrollend", () => this.#handler.scrollend(), { signal: this.#state.isOpened.signal } );
 
 			await load_thumbs;
 		} catch( e ){
-			console.error( e );
-
 			this.#state.isOpened.abort();
 
 			await load_thumbs?.catch( () => {} );
@@ -127,15 +127,14 @@ export default class Workspace
 			this.#indexedDbHash  = null;
 			this.#state.isOpened = null;
 
-			return null;
+			throw e;
 		}
 	}
 
 	async closeAsync( clear_cache = false )
 	{
-		if( ! this.#state.isOpened ){
-			throw new Error( "This workspace is not opened yet" );
-		}
+		if( ! this.#state.isOpened ) return;
+
 		await this.abortAsync();
 
 		let clear;
@@ -187,7 +186,7 @@ export default class Workspace
 		for( const key of this.#state.restoreOrder ){
 			dirs.push( { dirHandle: this.#state.restoreDirs[key].dirHandle } );
 		}
-		
+
 		return dirs;
 	}
 
@@ -224,7 +223,7 @@ export default class Workspace
 		}
 
 		const rs = setInterval( () => {
-			if( ! this.#state.restoreScroll || document.documentElement.scrollHeight >= pos + document.documentElement.clientHeight ){
+			if( ! this.#state.restoreScroll || ! this.isBusyAsync() || document.documentElement.scrollHeight >= pos + document.documentElement.clientHeight ){
 				if( this.#state.restoreScroll ) window.scrollTo( window.scrollX, pos );
 				this.#state.restoreScroll = false;
 				clearInterval( rs );
@@ -273,7 +272,7 @@ export default class Workspace
 		}
 
 		try{
-			Object.assign( this.#dirs, await this.#indexedDbHash.storeDataAsync( "dirs", db_entry ) );
+			Object.assign( this.#dirs, await this.#indexedDbHash.saveDataImmediateAsync( "dirs", db_entry ) );
 		} catch( e ){
 			throw new Error( "Failed to store IndexedDB", { cause: e } );
 		}
@@ -370,6 +369,12 @@ export default class Workspace
 	reCalcTilingAsync( width, signal )
 	{
 		return this.#imageTile.reCalcTilingAsync( width, signal );
+	
+	}
+
+	cleanupThumbsAsync()
+	{
+		return this.#imageTile.cleanupThumbnailsAsync();
 	}
 
 	clearDatabaseAsync()

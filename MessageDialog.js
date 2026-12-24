@@ -60,13 +60,11 @@ export default class MessageDialog
 
 			const fragment = document.createDocumentFragment();
 			for( const node of messages ){
-				if( node === null || node === undefined ){
-					continue;
-				} else if( typeof node === "string" ){
+				if( typeof node === "string" ){
 					const p = document.createElement( "p" );
 					p.textContent = node;
 					fragment.appendChild( p );
-				} else{
+				} else if( node !== null && node !== undefined ){
 					fragment.appendChild( node );
 				}
 			}
@@ -120,7 +118,9 @@ export default class MessageDialog
 			}
 		}
 
-		return new Promise( ( resolve ) => {
+		return new Promise( ( resolve, reject ) => {
+			let err;
+
 			const ok = async () => {
 				this.domTree.ok.disabled = true;
 				this.domTree.cancel.disabled = true;
@@ -128,22 +128,21 @@ export default class MessageDialog
 				const ok_enter = this.#okEnter;
 				this.#okEnter = false;
 				try{
+					let r = true;
 					if( options.handler ){
 						this.#busy = true;
-						const r = await options.handler( messages );
-						this.#busy = false;
-
-						if( ! r ){
-							this.domTree.ok.disabled = false;
-							this.domTree.cancel.disabled = false;
-
-							this.#okEnter = ok_enter;
-							return;
-						}
+						//biome-ignore lint/suspicious/noAssignInExpressions: true/false/undefined
+						if( ( r = await options.handler( messages ) ) === undefined ) return;
 					}
-					this.domTree.root.close( "ok" );
+					this.domTree.root.close( r ? "ok" : "cancel" );
 				} catch( e ){
-					console.error( e );
+					this.domTree.root.close( "cancel" );
+					err = e;
+				} finally{
+					this.#busy = false;
+					this.#okEnter = ok_enter;
+					this.domTree.ok.disabled = false;
+					this.domTree.cancel.disabled = false;
 				}
 			};
 			const cancel = () => {
@@ -156,7 +155,11 @@ export default class MessageDialog
 				this.domTree.ok.removeEventListener( "click", ok );
 				this.domTree.cancel.removeEventListener( "click", cancel );
 
-				resolve( this.domTree.root.returnValue === "ok" );
+				if( err ){
+					reject( err );
+				} else{
+					resolve( this.domTree.root.returnValue === "ok" );
+				}
 			}, { once: true } );
 
 			if( options.enterToConfirm ) this.#okEnter = true;

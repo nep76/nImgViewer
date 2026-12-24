@@ -48,9 +48,7 @@ export default class ImageTile
         dic.lineEnd        = 0;
         dic.totalLineWidth = 0;
         dic.imgsRatio      = [];
-
 		dic.whBuffer       = [];
-		dic.whImagesIndex  = 0;
 	}
 
 	#updateGalleryWidth( width )
@@ -117,148 +115,185 @@ export default class ImageTile
 		const [images, signal] = data;
 
 		const maxjobs = Math.min( navigator.hardwareConcurrency || 4, 6 );
+		let idb;
 		let thumbdb = {};
 		const cnt = {};
 
-		await this.#workerPoolAsync( images, 0, maxjobs, async ( image ) => {
-			if( signal?.aborted ) return true;
+		try{
+			idb = await this.idh.openAsync();
+			
+			await this.#workerPoolAsync( images, 0, maxjobs, async ( image ) => {
+				if( signal?.aborted ) return true;
 
-			try{
-				image.ready    = false;
-				image.fileObj  = null;
-				image.url      = null;
-				image.thumbKey = JSON.stringify({
-					path   : image.relativePath,
-					groupId: image.groupId
-				});
-				image.user     = {};
+				try{
+					image.ready    = false;
+					image.fileObj  = null;
+					image.url      = null;
+					image.thumbKey = JSON.stringify({
+						path   : image.relativePath,
+						groupId: image.groupId
+					});
+					image.user     = {};
 
-				image.getFileObjAsync = async () => { if( ! image.fileObj ) image.fileObj = await image.fileHandle.getFile(); };
+					image.getFileObjAsync = async () => { if( ! image.fileObj ) image.fileObj = await image.fileHandle.getFile(); };
 
-				cnt[image.groupId] = ( cnt[image.groupId] ?? 0 ) + 1;
+					cnt[image.groupId] = ( cnt[image.groupId] ?? 0 ) + 1;
 
-				image.element          = document.createElement( "img" );
-				image.element.alt      = "";
-				image.element.decoding = "async";
-				//image.element.title    = image.relativePath;
-				image.element.dataset.groupId = image.groupId;
-				image.element.style.contentVisibility = "auto";
+					image.element          = document.createElement( "img" );
+					image.element.alt      = "";
+					image.element.decoding = "async";
+					//image.element.title    = image.relativePath;
+					image.element.dataset.groupId = image.groupId;
+					image.element.style.contentVisibility = "auto";
 
-				if( this.thumbCache[image.thumbKey] ){
-					this.thumbCache[image.thumbKey].use = true;
-					
-					if( this.thumbCache[image.thumbKey].data.blob ){
-						image.url = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
+					if( this.thumbCache[image.thumbKey] ){
+						this.thumbCache[image.thumbKey].use = true;
+						
+						if( this.thumbCache[image.thumbKey].data.blob ){
+							image.url = URL.createObjectURL( this.thumbCache[image.thumbKey].data.blob );
 
-						if( this.thumbCache[image.thumbKey].data.width && this.thumbCache[image.thumbKey].data.height ){
-							image.realWidth  = this.thumbCache[image.thumbKey].data.width;
-							image.realHeight = this.thumbCache[image.thumbKey].data.height;
-							image.ready      = true;
+							if( this.thumbCache[image.thumbKey].data.width && this.thumbCache[image.thumbKey].data.height ){
+								image.realWidth  = this.thumbCache[image.thumbKey].data.width;
+								image.realHeight = this.thumbCache[image.thumbKey].data.height;
+								image.ready      = true;
 
-							this.#displayImagesAsync();
+								this.#displayImagesAsync();
+							}
 						}
 					}
-				}
-				
-				if( ! image.url ){
-					await image.getFileObjAsync();
-					image.url = URL.createObjectURL( image.fileObj );
-				}
-
-				//逆参照用
-				image.element.imageTileObj = image;
-
-				this.rootElement.dispatchEvent( new CustomEvent( "it_preloadimage", {
-					detail: {
-						image: image,
-						dir: this.groupInfo[image.groupId].dirHandle,
-						groupInfo: this.groupInfo[image.groupId],
-						count: cnt[image.groupId]
-					}
-				} ) );
-				
-				return await new Promise( ( resolve, reject ) => {
-					image.element.addEventListener( "load", async () => {
-						try{
-							image.realWidth  = image.element.naturalWidth;
-							image.realHeight = image.element.naturalHeight;
-
-							if( ! this.thumbCache[image.thumbKey] ){
-								const [ blob, width, height ] = await this.#createThumbnailBlobAsync( image );
-
-								thumbdb[image.thumbKey] = {
-									done: false,
-									blob: blob,
-									width: width,
-									height: height
-								};
-								this.thumbCache[image.thumbKey] = {
-									use: true,
-									data: thumbdb[image.thumbKey]
-								};
-								if( blob ){
-									image.url = URL.createObjectURL( blob );
-									image.element.src = image.url;
-								}
-							}
-
-							image.ready = true;
-
-							this.rootElement.dispatchEvent( new CustomEvent( "it_loadimage", {
-								detail: {
-									image: image,
-									dir: this.groupInfo[image.groupId].dirHandle,
-									groupInfo: this.groupInfo[image.groupId],
-									count: cnt[image.groupId]
-								}
-							} ) );
-							this.#displayImagesAsync();
-
-							if( Object.keys( thumbdb ).length >= 10 ){
-								const chunk = thumbdb;
-								thumbdb = {};
-								
-								await this.idh.storeDataAsync( "thumbCache", chunk );
-							}
-
-							resolve( true );
-						} catch( e ){
-							reject( new Error( "Failed to create blob for image", { cause: e } ) );
-						}
-					}, { once: true } );
-
-					image.element.addEventListener( "error", ( e ) => {
-						reject( new Error ( `Failed to load image: ${e.target.src}` ) );
-					}, { once: true } );
 					
-					image.element.src = image.url;
-				} );
-			} catch( e ){
-				if( image.url ) URL.revokeObjectURL( image.url );
-				
-				let err = e;
-				if( ! ( err instanceof Error ) ){
-					err = new Error( "Image processing failed", { cause: e } );
-				}
-				err.image = image;
+					if( ! image.url ){
+						await image.getFileObjAsync();
+						image.url = URL.createObjectURL( image.fileObj );
+					}
+					
+					return await new Promise( ( resolve, reject ) => {
+						const clean_handlers = () => {
+							image.element.removeEventListener( "load", load_handler );
+							image.element.removeEventListener( "error", error_handler );
+							signal?.removeEventListener( "abort", abort_handler );
+						};
+						const abort_handler = () => {
+							clean_handlers();
+							resolve( false );
+						};
+						const error_handler = ( e ) => {
+							clean_handlers();
+							reject( new Error ( `Failed to load image: ${e.target.src}` ) );
+						};
+						const load_handler =  async () => {
+							if( signal?.aborted ){
+								abort_handler();
+								return;
+							}
+							try{
+								image.realWidth  = image.element.naturalWidth;
+								image.realHeight = image.element.naturalHeight;
 
-				throw err;
+								if( ! this.thumbCache[image.thumbKey] ){
+									const [ success, blob, width, height ] = await this.#createTemporaryThumbAsync( image );
+									if( signal?.aborted ){
+										abort_handler();
+										return;
+									}
+									
+									if( success ){
+										thumbdb[image.thumbKey] = {
+											done: false,
+											blob: blob,
+											width: width,
+											height: height
+										};
+										this.thumbCache[image.thumbKey] = {
+											use: true,
+											data: thumbdb[image.thumbKey]
+										};
+
+										if( blob ){
+											URL.revokeObjectURL( image.url );
+											image.url = URL.createObjectURL( blob );
+											image.element.src = image.url;
+										}
+
+										if( Object.keys( thumbdb ).length >= 10 ){
+											const chunk = thumbdb;
+											thumbdb = {};
+											
+											await this.idh.saveDataAsync( idb, "thumbCache", chunk );
+										}
+									} else{
+										console.error( blob );
+									}
+								}
+
+								image.ready = true;
+
+								this.rootElement.dispatchEvent( new CustomEvent( "it_loadimage", {
+									detail: {
+										image: image,
+										dir: this.groupInfo[image.groupId].dirHandle,
+										groupInfo: this.groupInfo[image.groupId],
+										count: cnt[image.groupId]
+									}
+								} ) );
+								this.#displayImagesAsync();
+
+								resolve( true );
+							} catch( e ){
+								reject( new Error( "Failed to create blob for image", { cause: e } ) );
+							} finally{
+								clean_handlers();
+							}
+						};
+						image.element.addEventListener( "load", load_handler );
+						image.element.addEventListener( "error", error_handler );
+						signal?.addEventListener( "abort", abort_handler );
+
+						if( signal?.aborted ){
+							abort_handler();
+							return;
+						}
+						
+						this.rootElement.dispatchEvent( new CustomEvent( "it_preloadimage", {
+							detail: {
+								image: image,
+								dir: this.groupInfo[image.groupId].dirHandle,
+								groupInfo: this.groupInfo[image.groupId],
+								count: cnt[image.groupId]
+							}
+						} ) );
+
+						image.element.src = image.url;
+					} );
+				} catch( e ){
+					if( image.url ) URL.revokeObjectURL( image.url );
+					
+					let err = e;
+					if( ! ( err instanceof Error ) ){
+						err = new Error( "Image processing failed", { cause: e } );
+					}
+					err.image = image;
+
+					throw err;
+				}
+			} );
+		
+			if( Object.keys( thumbdb ).length ){
+				await this.idh.saveDataAsync( idb, "thumbCache", thumbdb );
 			}
-		} ).catch( ( e ) => { console.error( e ) } );
-		
+		} finally{
+			if( idb ) idb.close();
+		}
 
-		if( Object.keys( thumbdb ).length ) await this.idh.storeDataAsync( "thumbCache", thumbdb );
-		
 		this.#tiling_finish();
 		this.#tiling_apply();
-
 		this.#displayImagesAsync();
 	}
 		
 	async loadThumbsFromDbAsync()
 	{
 		try {
-			await this.idh.loadDataAsync( "thumbCache", ( key, value ) => {
+			await this.idh.loadDataImmediateAsync( "thumbCache", ( key, value ) => {
 				this.thumbCache[key] = {
 					use  : false,
 					data : value
@@ -290,22 +325,15 @@ export default class ImageTile
 			let new_width, new_height;
     		for( let i = 0; i < image_cnt; i++ ){
 				const image = this.images[ctx.lineStart + i];
-				if( ! image ) break;
 
 				new_width  = Math.round( image.realWidth  * ctx.imgsRatio[i] * zoom_ratio );
 				new_height = Math.round( image.realHeight * ctx.imgsRatio[i] * zoom_ratio );
 
-    			//image.element.width  = new_width;
-    			//image.element.height = new_height;
-				//image.element.style.containIntrinsicSize = `${new_width}px ${new_height}px`;
-
-				ctx.whBuffer.push( [ new_width, new_height ] )
-
+				ctx.whBuffer.push( [ ctx.lineStart + i, new_width, new_height] );
 				line_gap -= new_width;
     		}
 
-			//if( gap_width > 0 ) this.images[ctx.lineStart + image_cnt - 1].element.width = new_width + line_gap;
-			if( gap_width > 0 ) ctx.whBuffer[ctx.whBuffer.length - 1][0] += line_gap;
+			if( gap_width > 0 ) ctx.whBuffer[ctx.whBuffer.length - 1][1] += line_gap;
 
     		ctx.imgsRatio.length = 0;
     		ctx.totalLineWidth = 0;
@@ -320,12 +348,14 @@ export default class ImageTile
 
 	#tiling_finish( ctx = this.displayContext )
 	{
+
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
 			if( ! this.images[i] ) break;
 
     		ctx.whBuffer.push( [
+				i,
 				this.images[i].realWidth * ( this.baseHeight / this.images[i].realHeight ),
-	    		this.baseHeight
+	    		this.baseHeight,
 			] );
 		}
 	}
@@ -334,15 +364,12 @@ export default class ImageTile
 	{
 		let i, image;
 		for( i = 0; i < ctx.whBuffer.length; i++ ){
-			image = this.images[ctx.whImagesIndex + i];
-			if( ! image?.ready ) break;
-
-			image.element.width  = ctx.whBuffer[i][0];
-			image.element.height = ctx.whBuffer[i][1];
-			image.element.style.containIntrinsicSize = `${ctx.whBuffer[i][0]}px ${ctx.whBuffer[i][1]}px`;
+			image = this.images[ctx.whBuffer[i][0]];
+			image.element.width  = ctx.whBuffer[i][1];
+			image.element.height = ctx.whBuffer[i][2];
+			image.element.style.containIntrinsicSize = `${ctx.whBuffer[i][1]}px ${ctx.whBuffer[i][2]}px`;
 		}
-		ctx.whBuffer.splice( 0, i );
-		ctx.whImagesIndex   += i;
+		ctx.whBuffer.splice( 0, i );;
 	}
 
 	async reCalcTilingAsync( width, signal )
@@ -356,7 +383,7 @@ export default class ImageTile
 
 		let cts_start = Date.now();
 		
-		for( let i = 0; i < this.images.length && this.images[i].ready; i++ ){
+		for( let i = 0; this.images[i]?.ready; i++ ){
 			if( signal?.aborted ) return;
 
 			this.#tiling( this.images[i], ctx );
@@ -474,34 +501,35 @@ export default class ImageTile
 		return cnt;
 	}
 
-	async #createThumbnailBlobAsync( image )
+	async #createTemporaryThumbAsync( image )
 	{
-		const ratio  = ( this.baseHeight * 2 ) / image.element.naturalHeight;
+		let r = true;
+		const ratio  = ( this.baseHeight * 2 ) / image.realHeight;
 
 		if( ratio < 1 ){
 			const canvas = document.createElement( "canvas" );
-			const ctx    = canvas.getContext( "2d" );
+			const width  = image.realWidth  * ratio;
+			const height = image.realHeight * ratio;
 
-			await image.element.decode();
+			canvas.width  = width;
+			canvas.height = height;
 
-			canvas.width  = image.element.naturalWidth * ratio;
-			canvas.height = image.element.naturalHeight * ratio;
+			canvas.getContext( "2d" ).drawImage( image.element, 0, 0, width, height );
 
-			ctx.drawImage( image.element, 0, 0, canvas.width, canvas.height );
-
-			const blob = await new Promise( ( resolve, reject ) => {
+			const blob = await new Promise( ( resolve ) => {
 				canvas.toBlob( ( b ) => {
 					if( b ){
 						resolve( b );
 					} else{
-						reject( new Error( `Failed to create thumbname for ${image.url}` ) );
+						r = false;
+						resolve( new Error( `Failed to create thumbname for ${image.url}` ) );
 					}
 				}, "image/png", 0.8 );
 			} );
 
-			return [ blob, canvas.width, canvas.height ];
+			return [ r, blob, width, height ];
 		}
-		return [ null, image.element.naturalWidth, image.element.naturalHeight ];
+		return [ r, null, image.realWidth, image.realHeight ];
 	}
 
 	createThumbnails( signal )
@@ -509,9 +537,9 @@ export default class ImageTile
 		if( this.thumbWorkerPromise ) return;
 
 		this.thumbWorkerPromise = ( async () => {
-			let thumbdb = {};
-
+			const failed_image = new Map;
 			const t_base_height = this.baseHeight * 2;
+			let thumbdb = {};
 
 			await this.waitForParseImagesAsync();
 
@@ -521,7 +549,11 @@ export default class ImageTile
 				await this.waitForParseImagesAsync();
 
 				for( let i = 0; i < this.images.length; i++ ){
-					if( this.thumbCache[this.images[i].thumbKey] && ( ! this.thumbCache[this.images[i].thumbKey].data.done ) ){
+					if(
+						this.thumbCache[this.images[i].thumbKey] &&
+						( ! this.thumbCache[this.images[i].thumbKey].data.done ) &&
+						! failed_image.has( this.images[i] )
+					){
 						pending.push( this.images[i] );
 					}
 				}
@@ -536,9 +568,12 @@ export default class ImageTile
 					if( sig?.aborted || ( ! image.ready ) ) return true;
 
 					if( ! image.fileObj ) await image.getFileObjAsync();
-					const bitmap = await createImageBitmap( image.fileObj );
+					
+					let bitmap;
 					try{
-						const ratio  = t_base_height / bitmap.height;
+						bitmap = await createImageBitmap( image.fileObj )
+
+						const ratio = t_base_height / bitmap.height;
 						let blob;
 
 						if( ratio < 1 ){	
@@ -563,6 +598,10 @@ export default class ImageTile
 							// biome-ignore lint/suspicious/noAssignInExpressions: 多段サムネイル
 							while( ( canvas_height *= 0.5 ) > target_height ){
 								canvas_width *= 0.5
+
+								await new Promise( r => setTimeout( r, 0 ) );
+								if( sig?.aborted ) return;
+
 								canvas_arr[canvas_index].canvas.width  = canvas_width;
 								canvas_arr[canvas_index].canvas.height = canvas_height;
 								canvas_arr[canvas_index].ctx.drawImage(
@@ -571,6 +610,9 @@ export default class ImageTile
 								source = canvas_arr[canvas_index].canvas;
 								canvas_index = 1 - canvas_index;
 							}
+
+							await new Promise( r => setTimeout( r, 0 ) );
+							if( sig?.aborted ) return;
 
 							canvas_arr[canvas_index].canvas.width  = target_width;
 							canvas_arr[canvas_index].canvas.height = target_height;
@@ -595,10 +637,10 @@ export default class ImageTile
 								}, "image/png", 0.8 );
 							} );
 
-							image.element.src = URL.createObjectURL( blob );
-
 							URL.revokeObjectURL( image.url );
-							image.url = image.element.src;
+							image.url = URL.createObjectURL( blob );
+							image.element.src = image.url;
+
 						}
 
 						this.thumbCache[image.thumbKey].data.done = true;
@@ -608,16 +650,19 @@ export default class ImageTile
 						if( Object.keys( thumbdb ).length >= 10 ){
 							const chunk = thumbdb;
 							thumbdb = {};
-							await this.idh.storeDataAsync( "thumbCache", chunk );
+							await this.idh.saveDataImmediateAsync( "thumbCache", chunk );
 						}
+					} catch( e ){
+						failed_image.set( image, true );
+						console.error( e );
 					} finally{
-						bitmap.close();
+						if( bitmap ) bitmap.close();
 					}
 					return true;
 				}, signal ).catch( ( e ) => { console.error( e ) } );
 
 				if( Object.keys( thumbdb ).length ){
-					await this.idh.storeDataAsync( "thumbCache", thumbdb );
+					await this.idh.saveDataImmediateAsync( "thumbCache", thumbdb );
 				}
 			}
 		} )().finally( () => {
@@ -633,19 +678,21 @@ export default class ImageTile
 
 		this.#updateGalleryWidth();
 
+		let append_index = this.displayIndex;
 		try{
 			let cts_start = Date.now();
 
 			while( this.images[this.displayIndex]?.ready ){
-				const image = this.images[this.displayIndex];
+				const image = this.images[this.displayIndex++];
 
 				this.#tiling( image );
-				this.rootElement.appendChild( image.element );
-
-				this.displayIndex++;
 
 				if( Date.now() - cts_start >= 8 ){
 					this.#tiling_apply();
+					while( append_index < this.displayIndex ){
+						this.rootElement.appendChild( this.images[append_index++].element );
+					}
+
 					await new Promise( requestAnimationFrame );
 					if( this.pendingReorder ){
 						await this.#reorderAsync( this.pendingReorder );
@@ -655,6 +702,11 @@ export default class ImageTile
 				}
 			}
 		} finally{
+			this.#tiling_apply();
+			while( append_index < this.displayIndex ){
+				this.rootElement.appendChild( this.images[append_index++].element );
+			}
+
 			if( this.pendingReorder ){
 				await this.#reorderAsync( this.pendingReorder );
 				this.pendingReorder = null;
@@ -687,18 +739,18 @@ export default class ImageTile
 		const trash = [];
 		
 		for( const key of Object.keys( this.thumbCache ) ){
-			if( ! this.thumbCache[key].use ) trash.push( key );
+			if( ! this.thumbCache[key].use ){
+				delete this.thumbCache[key];
+				trash.push( key );
+			}
 		}
 
-		await this.idh.removeDataAsync( "thumbCache", trash );
-		for( const key of trash ){
-			delete this.thumbCache[key];
-		}
+		await this.idh.removeDataImmediateAsync( "thumbCache", trash );
 	}
 
 	async clearThumbnailsAsync()
 	{
-		await this.idh.removeStoreAsync( "thumbCache" );
+		await this.idh.removeStoreImmediateAsync( "thumbCache" );
 	}
 
 	waitForParseImagesAsync()

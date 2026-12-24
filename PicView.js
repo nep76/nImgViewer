@@ -63,7 +63,7 @@ export default class PicView{
 			zoomNum  : this.html.querySelector( "#PicView-zoom-num" )
 		};
 
-		if( this.window !== window ){
+		if( this.window !== window || ! ( "documentPictureInPicture" in window ) ){
 			this.domTree.pip.disabled       = true;
 			this.domTree.pip.style.display  = "none";
 			this.domTree.prev.style.display = "none";
@@ -172,14 +172,14 @@ export default class PicView{
 
 		this.domTree.prev.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
 		this.window.addEventListener( "keydown", ( e ) => {
-			if( e.key === "ArrowLeft" ){
+			if( this.domTree.root.open &&  e.key === "ArrowLeft" ){
 				e.preventDefault();
 				this.domTree.prev.click();
 			}
 		} );
 		this.domTree.next.addEventListener( "click", ( e ) => this.#moveUrl( e ) );
 		this.window.addEventListener( "keydown", ( e ) => {
-			if( e.key === "ArrowRight" ){
+			if( this.domTree.root.open && e.key === "ArrowRight" ){
 				e.preventDefault();
 				this.domTree.next.click();
 			}
