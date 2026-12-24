@@ -770,9 +770,6 @@ async function open_workspace( ws_id )
 		document.getElementById( "policy-modal" ).showModal();
 	}
 
-	// ワークスペースリスト読み込み
-	if( ! mWorkspaceStore ) mWorkspaceStore = getLocalStorage( "workspaces" );
-
 	// 開くワークスペースを決定
 	let ws = ws_id ?? getLocalStorage( "last-workspace" );
 	if( ! ws ){
@@ -984,13 +981,8 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	lock_workspace_ui( true );
 
+	// ワークスペースリスト読み込み
+	mWorkspaceStore = getLocalStorage( "workspaces" );
+
 	await open_workspace();
 } );
-
-window.addEventListener('keydown', (e) => {
-  // 例: Ctrl + Shift + L (Macなら e.metaKey || e.ctrlKey)
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
-    e.preventDefault();
-    console.clear();
-  }
-});
