@@ -182,8 +182,10 @@ export default class ImageTile
 							reject( new Error ( `Failed to load image: ${e.target.src}` ) );
 						};
 						const load_handler =  async () => {
+							clean_handlers();
+
 							if( signal?.aborted ){
-								abort_handler();
+								resolve( false );
 								return;
 							}
 							try{
@@ -193,7 +195,7 @@ export default class ImageTile
 								if( ! this.thumbCache[image.thumbKey] ){
 									const [ success, blob, width, height ] = await this.#createTemporaryThumbAsync( image );
 									if( signal?.aborted ){
-										abort_handler();
+										resolve( false );
 										return;
 									}
 									
@@ -241,8 +243,6 @@ export default class ImageTile
 								resolve( true );
 							} catch( e ){
 								reject( new Error( "Failed to create blob for image", { cause: e } ) );
-							} finally{
-								clean_handlers();
 							}
 						};
 						image.element.addEventListener( "load", load_handler );
@@ -323,6 +323,7 @@ export default class ImageTile
 
 			let line_gap = this.galleryWidth - gap_width;
 			let new_width, new_height;
+
     		for( let i = 0; i < image_cnt; i++ ){
 				const image = this.images[ctx.lineStart + i];
 
@@ -507,24 +508,15 @@ export default class ImageTile
 		const ratio  = ( this.baseHeight * 2 ) / image.realHeight;
 
 		if( ratio < 1 ){
-			const canvas = document.createElement( "canvas" );
-			const width  = image.realWidth  * ratio;
-			const height = image.realHeight * ratio;
-
-			canvas.width  = width;
-			canvas.height = height;
+			const width  = Math.round( image.realWidth  * ratio );
+			const height = Math.round( image.realHeight * ratio );
+			const canvas = new OffscreenCanvas( width, height );
 
 			canvas.getContext( "2d" ).drawImage( image.element, 0, 0, width, height );
-
-			const blob = await new Promise( ( resolve ) => {
-				canvas.toBlob( ( b ) => {
-					if( b ){
-						resolve( b );
-					} else{
-						r = false;
-						resolve( new Error( `Failed to create thumbname for ${image.url}` ) );
-					}
-				}, "image/png", 0.8 );
+			
+			const blob = await canvas.convertToBlob( { type: "image/png" } ).catch( ( e ) => {
+				r = false;
+				return new Error( `Failed to create thumbnail for ${image.url}`, { cause: e } );
 			} );
 
 			return [ r, blob, width, height ];
@@ -585,15 +577,17 @@ export default class ImageTile
 							let source          = bitmap;
 
 							const canvas_arr = [
-								{ canvas: document.createElement( "canvas" ), ctx: null	},
-								{ canvas: document.createElement( "canvas" ), ctx: null	}
+								{ canvas: new OffscreenCanvas( 0, 0 ), ctx: null },
+								{ canvas: new OffscreenCanvas( 0, 0 ), ctx: null }
 							];
 
-							for( let i = 0; i < 2; i++ ){
-								canvas_arr[i].ctx = canvas_arr[i].canvas.getContext( "2d" );
-								canvas_arr[i].ctx.imageSmoothingEnabled = true;
-								canvas_arr[i].ctx.imageSmoothingQuality = "high";
-							}
+							canvas_arr[0].ctx = canvas_arr[0].canvas.getContext( "2d" );
+							canvas_arr[0].ctx.imageSmoothingEnabled = true;
+							canvas_arr[0].ctx.imageSmoothingQuality = "high";
+
+							canvas_arr[1].ctx = canvas_arr[1].canvas.getContext( "2d" );
+							canvas_arr[1].ctx.imageSmoothingEnabled = true;
+							canvas_arr[1].ctx.imageSmoothingQuality = "high";
 
 							// biome-ignore lint/suspicious/noAssignInExpressions: 多段サムネイル
 							while( ( canvas_height *= 0.5 ) > target_height ){
@@ -620,27 +614,20 @@ export default class ImageTile
 								source, 0, 0, target_width, target_height
 							);
 
-							blob = await new Promise( ( resolve, reject ) => {
-								canvas_arr[canvas_index].canvas.toBlob( ( b ) => {
-									if( b ){
-										resolve( b );
-									} else{
-										console.error("canvas.toBlob failed", {
-											canvas_width: canvas_width,
-											canvas_height: canvas_height,
-											target_width: target_width,
-											target_height: target_height,
-											url: image.url
-										});
-										reject( new Error( `Failed to create thumbname for ${image.url}` ) );
-									}
-								}, "image/png", 0.8 );
+							blob = await canvas_arr[canvas_index].canvas.convertToBlob( { type: "image/png" } ).catch( ( e ) => {
+								console.error("canvas.convertToBlob failed", {
+									canvas_width: canvas_width,
+									canvas_height: canvas_height,
+									target_width: target_width,
+									target_height: target_height,
+									url: image.url
+								});
+								throw new Error( `Failed to create thumbnail for ${image.url}`, { cause: e } );
 							} );
 
 							URL.revokeObjectURL( image.url );
 							image.url = URL.createObjectURL( blob );
 							image.element.src = image.url;
-
 						}
 
 						this.thumbCache[image.thumbKey].data.done = true;
