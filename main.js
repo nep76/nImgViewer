@@ -776,7 +776,7 @@ async function open_workspace( ws_id )
 	// 開くワークスペースを決定
 	let ws = ws_id ?? getLocalStorage( "last-workspace" );
 	if( ! ws ){
-		ws = create_workspace( "Workspace", "nImgViewer" );
+		ws = create_workspace( "Workspace", mAppName );
 	}
 
 	const sort_order = getLocalStorage( "workspace-sort", ws );
