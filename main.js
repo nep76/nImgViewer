@@ -975,9 +975,9 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	window.addEventListener( "scrollend", () => update_scroll_anchor() );
 
-	document.body.appendChild( mPicView.getRootElement() );
 	document.body.appendChild( mNotification.getRootElement() );
 	document.body.appendChild( mDialog.getRootElement() );
+	document.querySelector( "main" ).appendChild( mPicView.getRootElement() );
 
 	lock_workspace_ui( true );
 
