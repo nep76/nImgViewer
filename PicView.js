@@ -23,7 +23,10 @@ export default class PicView {
 		this.grabbing       = false;
 		this.grabStartCoord = [ 0, 0 ];
 		this.grabScrollBase = [ 0, 0 ];
+		this.grabOffsetBase = [ 0, 0 ];
 		this.disableClick   = false;
+
+		this.lastOffset = [ 0, 0 ];
 
 		this.html = this.window.document.createRange().createContextualFragment( `
 			<dialog id="picview">
@@ -74,7 +77,7 @@ export default class PicView {
 		this.domTree.zoom.max   = this.#zoomSliderMax;
 		this.domTree.zoom.value = this.#zoomToSlider( 100 );
 		this.domTree.zoom.step  = 1;
-	  	this.domTree.zoomNum.textContent = "100%";
+	  	this.domTree.zoomNum.textContent = "100%"
 
 		this.domTree.image.style.height = "100%";
 		this.domTree.image.style.cursor = "zoom-in";
@@ -131,6 +134,8 @@ export default class PicView {
 			this.grabStartCoord[1] = e.clientY;
 			this.grabScrollBase[0] = e.currentTarget.scrollLeft;
 			this.grabScrollBase[1] = e.currentTarget.scrollTop;
+			this.grabOffsetBase[0] = this.lastOffset[0];
+			this.grabOffsetBase[1] = this.lastOffset[1];
 			this.grabbing = true;
 			e.target.style.cursor = "grabbing";
 		} );
@@ -148,8 +153,17 @@ export default class PicView {
 				this.disableClick = true;
 			}
 
-			e.currentTarget.scrollLeft = this.grabScrollBase[0] + dx;
-			e.currentTarget.scrollTop  = this.grabScrollBase[1] + dy;
+			if( this.fit ){
+				if( e.target.tagName !== "IMG" ) return;
+				console.log(  "before", this.lastOffset );
+				this.lastOffset[0] = this.grabOffsetBase[0] - dx;
+				this.lastOffset[1] = this.grabOffsetBase[1] - dy;
+				console.log(  "last", this.lastOffset );
+				e.target.style.transform = `translate(${this.lastOffset[0]}px, ${this.lastOffset[1]}px)`;
+			} else{
+				e.currentTarget.scrollLeft = this.grabScrollBase[0] + dx;
+				e.currentTarget.scrollTop  = this.grabScrollBase[1] + dy;
+			}
 		} );
 	  
 		this.domTree.image.addEventListener( "click", ( e ) => {
@@ -161,12 +175,13 @@ export default class PicView {
 			this.fit = ( ! this.fit );
 
 			this.#updateFocusRatio( e.offsetX, e.offsetY );
+			this.#updateZoom();
 			if( ! this.fit ){
-			  	this.#updateZoom();
-			  	e.target.style.cursor = "zoom-out";
-			} else{
-				this.#updateZoom();
 				e.target.style.cursor = "zoom-in";
+				e.target.style.transform = `translate(0, 0)`;
+			} else{
+				e.target.style.cursor = "zoom-out";
+				e.target.style.transform = `translate(${this.lastOffset[0]}px, ${this.lastOffset[1]}px)`;
 			}
 		} );
 
