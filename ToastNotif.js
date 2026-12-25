@@ -1,5 +1,5 @@
 
-export default class ToastNotification {
+export default class ToastNotif {
 
     constructor()
     {
@@ -8,29 +8,29 @@ export default class ToastNotification {
 		this.lastProgress = Date.now();
 
 		this.html    = document.createRange().createContextualFragment( `
-			<div id="ToastNotification" class="ToastNotification-hide" hidden>
-				<div id="ToastNotification-progress" hidden>
-					<progress id="ToastNotification-progress-bar"></progress>
-					<span id="ToastNotification-progress-value"></span>
+			<div id="toastnotif" class="toastnotif-hide" hidden>
+				<div id="toastnotif-progress" hidden>
+					<progress id="toastnotif-progress-bar"></progress>
+					<span id="toastnotif-progress-value"></span>
 				</div>
-				<div id="ToastNotification-message">
-					<p id="ToastNotification-content"></p>
-					<button type="button" id="ToastNotification-ok" hidden>OK</button>
+				<div id="toastnotif-message">
+					<p id="toastnotif-content"></p>
+					<button type="button" id="toastnotif-ok" hidden>OK</button>
 				</div>
 			</div>
 		` );
 
 		this.domTree = {
 			root:    this.html.firstElementChild,
-			content: this.html.querySelector( "#ToastNotification-content" ),
-			prog   : this.html.querySelector( "#ToastNotification-progress" ),
-			progbar: this.html.querySelector( "#ToastNotification-progress-bar" ),
-			progval: this.html.querySelector( "#ToastNotification-progress-value" ),
-			ok     : this.html.querySelector( "#ToastNotification-ok" )
+			content: this.html.querySelector( "#toastnotif-content" ),
+			prog   : this.html.querySelector( "#toastnotif-progress" ),
+			progbar: this.html.querySelector( "#toastnotif-progress-bar" ),
+			progval: this.html.querySelector( "#toastnotif-progress-value" ),
+			ok     : this.html.querySelector( "#toastnotif-ok" )
 		};
 
 		this.domTree.root.addEventListener( "transitionend", ( e ) => {
-			if( e.currentTarget.classList.contains( "ToastNotification-hide" ) ){
+			if( e.currentTarget.classList.contains( "toastnotif-hide" ) ){
 				e.currentTarget.hidden = true;
 			}
 		} );
@@ -46,7 +46,7 @@ export default class ToastNotification {
 
 	#close()
 	{
-		this.domTree.root.classList.replace( "ToastNotification-show", "ToastNotification-hide" );
+		this.domTree.root.classList.replace( "toastnotif-show", "toastnotif-hide" );
 		this.timerId = null;
 	}
 
@@ -77,7 +77,7 @@ export default class ToastNotification {
 
 		this.domTree.prog.hidden = ! progress;
 		
-		this.domTree.root.classList.replace( "ToastNotification-hide", "ToastNotification-show" );
+		this.domTree.root.classList.replace( "toastnotif-hide", "toastnotif-show" );
 
 		return promise;
 	}

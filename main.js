@@ -1,25 +1,22 @@
+/** @import * as Types from "./types.js" */
+/** @import * as WorkspaceTypes from "./Workspace.js" */
+
 import Workspace from "./Workspace.js";
 import PicView from "./PicView.js";
-import ToastNotification from "./ToastNotification.js";
+import ToastNotif from "./ToastNotif.js";
 import MessageDialog from "./MessageDialog.js";
 
-const mAppName     = "nImgViewer";
+const mAppName         = "nImgViewer";
 const mDirPickerParams = [ `${mAppName}-read`, "pictures" ];
 
-const mPicView       = new PicView();
-const mNotification  = new ToastNotification();
-const mDialog        = new MessageDialog();
+/** @type {PicView} */
+const mPicView = new PicView();
+/** @type {ToastNotif} */
+const mNotif = new ToastNotif();
+/** @type {MessageDialog} */
+const mDialog = new MessageDialog();
 
-const mHook = new WeakMap();
-
-let mWorkspaceStore;
-let mWorkspace;
-
-let mDraftOrder = [];
-let mDragSrcGid = null;
-
-const mPicViewCache = new Map();
-
+/** @type {Types.ScrollAnchor} */
 const mScrollAnchor = {
 	image: null,
 	ratioTop: 0,
@@ -32,6 +29,17 @@ const mScrollAnchor = {
 		ratioTop: 0
 	}
 };
+
+/** @type {Types.WorkspaceStore} */
+let mWorkspaceStore;
+/** @type {Workspace} */
+let mWorkspace;
+
+const mHook = new WeakMap();
+const mPicViewCache = new Map();
+
+let mDraftOrder = [];
+let mDragSrcGid = null;
 
 function cleanupLocalStorage()
 {
@@ -434,7 +442,7 @@ function create_workspace( name, id = null )
 		name: name,
 	};
 	setLocalStorage( "workspaces", mWorkspaceStore );
-
+	
 	return ws;
 }
 
@@ -578,7 +586,7 @@ document.getElementById( "reset" ).addEventListener( "click", async () => {
 				}
 				localStorage.clear();
 				mWorkspaceStore = {};
-				mNotification.show( "すべての設定が削除されました。" );
+				mNotif.show( "すべての設定が削除されました。" );
 				return true;
 			}
 		}
@@ -645,7 +653,7 @@ document.getElementById( "sort-ok" ).addEventListener( "click", async () => {
 	cancel_button.disabled = true;
 
 	try{		
-		mNotification.show( "フォルダ表示順を並び変えています..." );
+		mNotif.show( "フォルダ表示順を並び変えています..." );
 
 		await mWorkspace.orderAsync( mDraftOrder );
 		await mWorkspace.reCalcTilingAsync();
@@ -706,7 +714,7 @@ document.getElementById( "workspace-remove" ).addEventListener( "click", async (
 	const r = await mDialog.confirmAsync( `${mWorkspace.name} ワークスペースを削除しようとしています。`, "alert" );
 
 	if( r ){
-		delete mWorkspaceStore[mWorkspace.id];
+		delete mWorkspaceStore[mWorkspace.id]
 
 		await close_workspace();
 		await mWorkspace.clearDatabaseAsync();
@@ -775,19 +783,26 @@ async function open_workspace( ws_id )
 	if( ! ws ){
 		ws = create_workspace( "Workspace", mAppName );
 	}
-
 	const sort_order = getLocalStorage( "workspace-sort", ws );
 
-	// ワークスペースを開く
+	const document_main = document.querySelector( "main" );
+	if( mWorkspace ){
+		document_main.removeChild( mWorkspace.getGallery() );
+		document_main.removeChild( mWorkspace.getSidePins() );
+	}
+
 	mWorkspace = new Workspace( ws, mWorkspaceStore[ws].name );
 	if( mWorkspaceStore[ws].pending ){
 		mWorkspaceStore[ws] = mWorkspace.exportConfig();
 		setLocalStorage( "workspaces", mWorkspaceStore );
 	}
+	document_main.appendChild( mWorkspace.getGallery() );
+	document_main.appendChild( mWorkspace.getSidePins() );
 
 	mWorkspace.user.progressTotal  = 0;
 	mWorkspace.user.progressLoaded = 0;
 
+	// ワークスペースを開く
 	try{
 		await mWorkspace.openAsync( sort_order );
 	} catch( e ){
@@ -818,7 +833,7 @@ async function open_workspace( ws_id )
 
 	mWorkspace.addEventListener( "it_knowndir", async ( e ) => {
 		mWorkspace.user.progressLoaded++;
-		mNotification.show( `フォルダ "${e.detail.dir.name}" は既にワークスペースに追加されています。` );
+		mNotif.show( `フォルダ "${e.detail.dir.name}" は既にワークスペースに追加されています。` );
 	} );
 
 	mWorkspace.addEventListener( "it_add", ( e ) => {
@@ -826,7 +841,7 @@ async function open_workspace( ws_id )
 	} );
 
 	mWorkspace.addEventListener( "it_findimages", ( e ) => {
-		mNotification.showProgress(
+		mNotif.showProgress(
 			`フォルダ "${e.detail.dir.name}" を読み込み中...`,
 			mWorkspace.user.progressLoaded,
 			mWorkspace.user.progressTotal
@@ -846,7 +861,7 @@ async function open_workspace( ws_id )
 	mWorkspace.addEventListener( "it_loadimage", ( e ) => {
 		mWorkspace.user.progressLoaded++;
 		
-		mNotification.showProgress(
+		mNotif.showProgress(
 			`${e.detail.dir.name} (${e.detail.count}/${e.detail.groupInfo.entries}) ${e.detail.image.fileHandle.name.slice( -32 )}`,
 			mWorkspace.user.progressLoaded,
 			mWorkspace.user.progressTotal
@@ -855,7 +870,7 @@ async function open_workspace( ws_id )
 
 	mWorkspace.addEventListener( "it_sort_complete", () => {
 		document.getElementById( "sort-modal" ).close();
-		mNotification.show( "フォルダの表示順を更新しました。" );
+		mNotif.show( "フォルダの表示順を更新しました。" );
 	} );
 
 	mWorkspace.addEventListener( "click", async ( e ) => {
@@ -867,9 +882,6 @@ async function open_workspace( ws_id )
 		mPicView.setUrl( mPicViewCache.get( img ) );
 		mPicView.show();
 	} );
-
-	// DOMを追加
-	document.querySelector( "main" ).appendChild( mWorkspace.getRootElement() );
 
 	// リサイズ監視
 	mScrollAnchor.initX   = mWorkspace.getRootElement().getBoundingClientRect().left + 5;
@@ -941,25 +953,70 @@ document.addEventListener( "DOMContentLoaded", async () => {
 		if( list ) list.replaceChildren( fragment );
 	} );
 
-	// ポップアップメニュー
-	const popup_buttons = document.querySelectorAll( ".popup-menu-button" );
-	document.addEventListener( "click", ( e ) => {
-		const button = e.target.closest( ".popup-menu-button" );
+	// ポップアップメニュー開閉
+	const popup_close = ( button ) => {
+		const popup_buttons = document.querySelectorAll( ".popup-menu-button" );
 
 		popup_buttons.forEach( ( p ) => {
 			if( p === button ) return;
 
 			const popup_menu = document.getElementById( p.dataset.popupFor );
+			if( ! popup_menu.hidden ) p.focus();
+			p.ariaExpanded = false;
 			popup_menu.hidden = true;
 		} );
 
 		if( button?.dataset.popupFor ){
-			const menu = document.getElementById( button.dataset.popupFor );
-			const hook = mHook.get( button );
-			if( hook ) hook( menu.hidden );
-			menu.hidden = ! menu.hidden;
+			const menu   = document.getElementById( button.dataset.popupFor );
+			const hook   = mHook.get( button );
+			const hidden = menu.hidden;
+			if( hook ) hook( hidden );
+			button.ariaExpanded = hidden;
+			menu.hidden = ! hidden;
+		}
+	};
+	document.addEventListener( "click", ( e ) => popup_close( e.target.closest( ".popup-menu-button" ) ) );
+
+	// ポップアップメニューキー操作
+	const popup_focus_move = ( direction ) => {
+		const menu = document.querySelector( '.popup-menu-content:not([hidden]), dialog:open' );
+		if( ! menu ) return false;
+
+		const nodes = menu.querySelectorAll( "button:not([disabled]), input:not([disabled])" );
+		const items = [ ...nodes ];
+		const index = items.indexOf( document.activeElement );
+
+		if( index === -1 ){
+			items.at( direction > 0 ? 0 : direction ).focus();
+		} else{
+			items.at( ( index + direction ) % items.length ).focus();
+		}
+		return true;
+	};
+	const popup_move_menu = ( direction ) => {
+		
+
+	};
+	document.addEventListener( "keydown", ( e ) => {
+		switch( e.key ){
+			case "Escape": 
+				popup_close();
+				break;
+			case "ArrowUp":
+				popup_focus_move( -1 ) && e.preventDefault();
+				break;
+			case "ArrowDown":
+				popup_focus_move( 1 ) && e.preventDefault();
+				break;
+			case "ArrowLeft":
+				break;
+			case "ArrowRight":
+				break;
 		}
 	} );
+
+
+
 
 	
 	mPicView.addEventListener( "pv_querymovable", () => {
@@ -975,7 +1032,7 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	window.addEventListener( "scrollend", () => update_scroll_anchor() );
 
-	document.body.appendChild( mNotification.getRootElement() );
+	document.body.appendChild( mNotif.getRootElement() );
 	document.body.appendChild( mDialog.getRootElement() );
 	document.querySelector( "main" ).appendChild( mPicView.getRootElement() );
 

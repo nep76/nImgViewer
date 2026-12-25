@@ -1,10 +1,25 @@
+/** @import * as ImageTileTypes from "./ImageTile.js" */
+
+/** @typedef {ImageTileTypes.Image} ITImage */
+
 import IndexedDbHash from "./IndexedDbHash.js";
 import ImageTile from "./ImageTile.js";
+import SidePins from "./SidePins.js";
 
 export default class Workspace
 {
+	/** @type {Object} */
+	user = {};
+
+	/** @type {string} */
+	id;
+
+	/** @type {string} */
+	name;
+
 	#indexedDbHash;
 	#imageTile;
+	#sidePins;
 
 	#scrollPos    = 0;
 	#rebuildCache = false;
@@ -48,13 +63,12 @@ export default class Workspace
 
 	constructor( id, name )
 	{
-		this.user = {};
-
 		this.id   = id ?? crypto.randomUUID();
 		this.name = name ?? "Workspace";
 		
 		this.#indexedDbHash = new IndexedDbHash( 3, [ "dirs", "thumbCache" ] );
 		this.#imageTile     = new ImageTile( this.#indexedDbHash, "gallery" );
+		this.#sidePins      = new SidePins( "sidepins" );
 
 		this.#imageTile.addEventListener( "it_knowndir", async ( e ) => {
 			const i = this.#dirOrder.indexOf( e.detail.id );
@@ -310,6 +324,16 @@ export default class Workspace
 	getRootElement()
 	{
 		return this.#imageTile.getRootElement();
+	}
+
+	getGallery()
+	{
+		return this.#imageTile.getRootElement();
+	}
+
+	getSidePins()
+	{
+		return this.#sidePins.getRootElement();
 	}
 
 	#getEventProvider( event )

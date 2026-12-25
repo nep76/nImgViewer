@@ -1,4 +1,4 @@
-#PicView {
+#picview {
   	color: var(--primary,  #ddd);
   	border: 3px solid var(--theme, #333);
   	background-color: var(--theme, #333);
@@ -23,15 +23,15 @@
     }
 }
 
-#PicView:open {
+#picview:open {
 	display: flex;
 }
 
-#PicView::backdrop {
+#picview::backdrop {
   	background-color: var(--bg-backdrop);
 }
 
-#PicView button {
+#picview button {
   	height: 42px;
   	padding: 0 20px;
   	border: 2px solid transparent;
@@ -44,7 +44,7 @@
   	display: inline-block;
 }
 
-#PicView button:focus {
+#picview button:focus {
 	border: 2px solid  var(--accent-color-primary, #3f6fc4);
 	background: var(--bg-secondary,  #555);
 	color: var(--primary, #fff);
@@ -52,12 +52,12 @@
   	outline-offset: 0;
 }
 
-#PicView button:hover {
+#picview button:hover {
   	background-color: var(--accent-color-primary,  #3f6fc4);
   	color: white;
 }
 
-#PicView-ctrl {
+#picview-ctrl {
     flex: 0 0 42px;
 	width: 100%;
 	max-width: 450px;
@@ -68,16 +68,16 @@
 	padding-left: 21px;
 	display: flex;
 	align-items: center;
-	gap: 2px;
+	gap: 6px;
 }
 
-#PicView-ctrl label {
+#picview-ctrl label {
     display: none;
 }
 
-#PicView .PicView-icon {
+#picview .picview-icon {
 	appearance: none;
-	margin: 2px;
+	margin: 0;
 	background-color: var(--bg-button, #444);
 	background-repeat: no-repeat;
 	background-position: center;
@@ -88,13 +88,13 @@
 	position: relative;
 	font-size: 0;
 }
-#PicView .PicView-icon:hover {
+#picview .picview-icon:hover {
 	background-color: var(--accent-color-primary,  #3f6fc4);
 }
-#PicView .PicView-icon:checked {
+#picview .picview-icon:checked {
 	background-color: var(--accent-color-secondary, #666);
 }
-#PicView .PicView-icon::before {
+#picview .picview-icon::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -107,29 +107,29 @@
     background-color: var(--primary);
 }
 
-#PicView .PicView-icon:hover::before,
-#PicView .PicView-icon:checked::before {
+#picview .picview-icon:hover::before,
+#picview .picview-icon:checked::before {
 	background-color: var(--accent-color-related, #fff);
 }
 
- #PicView-grayscale::before {
+ #picview-grayscale::before {
     mask: url( "./icons/grayscale.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/grayscale.svg" ) center / contain no-repeat;
 }
-#PicView-flip-x::before {
+#picview-flip-x::before {
     mask: url( "./icons/flip-x.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/flip-x.svg" ) center / contain no-repeat;
 }
-#PicView-flip-y::before {
+#picview-flip-y::before {
     mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/flip-y.svg" ) center / contain no-repeat;
 }
-#PicView-pip::before {
+#picview-pip::before {
     mask: url( "./icons/pip.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/pip.svg" ) center / contain no-repeat;
 }
 
-#PicView-disp {
+#picview-disp {
 	flex: 1;
 	display: flex;
 	flex-direction: row;
@@ -137,7 +137,7 @@
 	overflow: auto;
 }
 
-#PicView #PicView-disp button {
+#picview #picview-disp button {
 	flex: 0 0 5%;
 	max-width: 50px;
 	height: auto;
@@ -146,25 +146,25 @@
 	background-color: var(--bg-primary);
 }
 
-#PicView #PicView-disp button:hover {
+#picview #picview-disp button:hover {
   	background-color: var(--accent-color-primary,  #3f6fc4);
   	color: white;
 }
 
-#PicView #PicView-disp button:disabled {
+#picview #picview-disp button:disabled {
 	background-color: var(--bg-primary);
 }
 
-#PicView-prev:before {
+#picview-prev:before {
 	mask: url( "./icons/prev.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/prev.svg" ) center / contain no-repeat;
 }
-#PicView-next:before {
+#picview-next:before {
 	mask: url( "./icons/next.svg" ) center / contain no-repeat;
     -webkit-mask: url( "./icons/next.svg" ) center / contain no-repeat;
 }
 
-#PicView-scrl {
+#picview-scrl {
 	flex: 1;
     min-width: 0;
 	height: 100%;
@@ -174,20 +174,20 @@
     display: flex;
 }
 
-#PicView-image {
+#picview-image {
     display: block;
     margin-Inline: auto;
     margin-block: auto;
 }
 
-#PicView-zoom {
+#picview-zoom {
     flex: 1;
 	min-width: 50px;
 	vertical-align: bottom;
 	cursor: pointer;
 }
 
-#PicView-zoom-num {
+#picview-zoom-num {
 	box-sizing: border-box;
 	flex: 0 0 calc(6ch + 20px);
 	text-align: right;
@@ -200,13 +200,13 @@
 	border-right: 1px solid var(--bg-tertiary);
 }
 
-#PicView-close {
+#picview-close {
 	font-weight: bold;
 	border-width : 0;
 	flex: 0 0 45px;
 }
 
-#PicView-close:focus {
+#picview-close:focus {
 	background-color: var(--accent-color-primary);
 	color: var(--accent-color-related);
 }

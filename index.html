@@ -3,52 +3,66 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Picrabe</title>
 	<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 	<link rel="stylesheet" href="./PicView.css">
-	<link rel="stylesheet" href="./ToastNotification.css">
+	<link rel="stylesheet" href="./ToastNotif.css">
 	<link rel="stylesheet" href="./main.css">
-	<link rel="prefetch" as="image" href="./icons/alert.svg">
 	<script type="module" src="./main.js"></script>
-	<title>Picrabe</title>
 </head>
 
 <body>	
 	<header>
-		<h1 id="app-name">Picrabe</h1>
-		<button type="button" class="icon-button" id="theme" title=""></button>
+		<h1 id="app-name" class="app-name">Picrabe</h1>
+		<button type="button" class="icon-button theme-auto" id="theme" title="テーマ：自動"></button>
 		<div class="popup-menu">
-			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-workspaces" id="switch" title="ワークスペースを切替">ワークスペースを切替</button>
+			<button type="button" id="switch" title="ワークスペースを切替"
+				class="icon-button popup-menu-button"
+				data-popup-for="menu-workspaces"
+				aria-controls="menu-workspaces"
+				aria-expanded="false"
+			>ワークスペースを切替</button>
 
-			<div class="popup-menu-list" id="menu-workspaces" hidden>
-				<ul id="menu-workspaces-items"></ul>
+			<div class="popup-menu-content" id="menu-workspaces" hidden>
+				<menu id="menu-workspaces-items"></menu>
 			</div>
 		</div>
 		<div class="popup-menu" data-ws-required>
-			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-add" id="add" title="フォルダを追加">フォルダを追加</button>
+			<button type="button" id="add" title="フォルダを追加"
+				class="icon-button popup-menu-button"
+				data-popup-for="menu-add"
+				aria-controls="menu-add"
+				aria-expanded="false"
+			>フォルダを追加</button>
 
-			<div class="popup-menu-list" id="menu-add" hidden>
-				<ul>
+			<div class="popup-menu-content" id="menu-add" hidden>
+				<menu>
 					<li class="menu-add-single"><button type="button" id="add-single">フォルダを追加</button></li>
 					<li class="menu-add-multi"><button type="button" id="add-multi">まとめて追加</button></li>
-				</ul>
+				</menu>
 			</div>
 		</div>
 		<div class="popup-menu">
-			<button type="button" class="icon-button popup-menu-button" data-popup-for="menu-settings" id="settings" title="設定">設定</button>
+			<button type="button" id="settings" title="設定"
+				class="icon-button popup-menu-button"
+				data-popup-for="menu-settings"
+				aria-controls="menu-settings"
+				aria-expanded="false"
+			>設定</button>
 
-			<div class="popup-menu-list" id="menu-settings" hidden>
-				<ul>
+			<div class="popup-menu-content" id="menu-settings" hidden>
+				<menu>
 					<li class="menu-settings-sort"><button type="button" id="sort" data-ws-required>並び替え</button></li>
-				</ul>
-				<ul>
+				</menu>
+				<menu>
 					<li class="menu-settings-ws-add"><button type="button" id="workspace-create">新しいワークスペース</button></li>
 					<li><button type="button" id="workspace-rename" data-ws-required>ワークスペースの名前を変更</button></li>
 					<li><button type="button" id="workspace-rebuild" data-ws-required>ワークスペースを再構築</button></li>
 					<li class="menu-settings-ws-del"><button type="button" id="workspace-remove" class="popup-menu-item-critical">ワークスペースを削除</button></li>
-				</ul>
-				<ul>
+				</menu>
+				<menu>
 					<li class="menu-settings-trash"><button type="button" id="reset" class="popup-menu-item-critical">全データを初期化</button></li>
-				</ul>
+				</menu>
 			</div>
 		</div>
 	</header>
@@ -58,15 +72,15 @@
 	</main>
 
 	<dialog id="policy-modal">
-		<h1>Picrabe</h1>
+		<h2 class="app-name">Picrabe</h2>
 		<div id="policy-content">
 			<p>指定したフォルダ内の対応拡張子のファイルを画像とみなして列挙します。</p>
-			<h2>プライバシー</h2>
+			<h3>プライバシー</h3>
 			<ul>
 				<li><strong>データはどこにもアップロードされず、サーバーとの通信もしません。</strong><br>プライベートな画像やファイルを含むフォルダを選択した場合でも、その内容が<strong>利用者環境以外の第三者へ送信されることはありません。</strong></li>
 				<li>利用者環境のデータを読み出す性質上、ブラウザから「アクセスを許可してよいか」を<strong>確認するダイアログ</strong>が表示される場合があります。</li>
 			</ul>
-			<h2>技術仕様</h2>
+			<h3>技術仕様</h3>
 			<ul>
 				<li>JavaScriptから<strong>File System Access API</strong>を用いて指定されたディレクトリからファイルリストを取得し、対応拡張子のファイルを画像として表示します。</li>
 				<li>開かれたディレクトリハンドルは<strong>ブラウザのIndexedDBに保存され</strong>、次回以降にこれを再利用しています。</li>

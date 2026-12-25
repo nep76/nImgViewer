@@ -1,5 +1,5 @@
 
-export default class PicView{
+export default class PicView {
 
 	#zoomSliderMin = 0;
 	#zoomSliderMax = 1000;
@@ -26,41 +26,41 @@ export default class PicView{
 		this.disableClick   = false;
 
 		this.html = this.window.document.createRange().createContextualFragment( `
-			<dialog id="PicView">
-				<div id="PicView-ctrl">
-					<input type="checkbox" class="PicView-icon" id="PicView-grayscale" title="グレースケール"><label for="PicView-grayscale">グレースケール</label>
-					<input type="checkbox" class="PicView-icon" id="PicView-flip-x" title="左右反転"><label for="PicView-flip-x">左右反転</label>
-					<input type="checkbox" class="PicView-icon" id="PicView-flip-y" title="上下反転"><label for="PicView-flip-y">上下反転</label>
-					<input type="range" id="PicView-zoom">
-					<label for="PicView-zoom">ズーム</label> <span id="PicView-zoom-num"></span>
-					<button type="button"  class="PicView-icon" id="PicView-pip" title="ピクチャインピクチャ" aria-label="画像をピクチャインピクチャで開く">PiP</button>
-					<button type="button" id="PicView-close" title="閉じる" aria-label="ビューワーを閉じる" autofocus>✕</button>
+			<dialog id="picview">
+				<div id="picview-ctrl">
+					<input type="checkbox" class="picview-icon" id="picview-grayscale" title="グレースケール"><label for="picview-grayscale">グレースケール</label>
+					<input type="checkbox" class="picview-icon" id="picview-flip-x" title="左右反転"><label for="picview-flip-x">左右反転</label>
+					<input type="checkbox" class="picview-icon" id="picview-flip-y" title="上下反転"><label for="picview-flip-y">上下反転</label>
+					<input type="range" id="picview-zoom">
+					<label for="picview-zoom">ズーム</label> <span id="picview-zoom-num"></span>
+					<button type="button"  class="picview-icon" id="picview-pip" title="ピクチャインピクチャ" aria-label="画像をピクチャインピクチャで開く">PiP</button>
+					<button type="button" id="picview-close" title="閉じる" aria-label="ビューワーを閉じる" autofocus>✕</button>
 				</div>
-				<div id="PicView-disp">
-					<button type="button" class="PicView-icon" id="PicView-prev" title="前へ" disabled>前へ</button>
-					<div id="PicView-scrl" draggable="false">
-						<img id="PicView-image" draggable="false">
+				<div id="picview-disp">
+					<button type="button" class="picview-icon" id="picview-prev" title="前へ" disabled>前へ</button>
+					<div id="picview-scrl" draggable="false">
+						<img id="picview-image" draggable="false">
 					</div>
-					<button type="button" class="PicView-icon" id="PicView-next" title="次へ" disabled>次へ</button>
+					<button type="button" class="picview-icon" id="picview-next" title="次へ" disabled>次へ</button>
 				</div>
 			</dialog>
 		` );
 
 		this.domTree = {
 			root : this.html.firstElementChild,
-		  	ctrl : this.html.querySelector( "#PicView-ctrl" ),
-		  	close: this.html.querySelector( "#PicView-close" ),
-		 	scrl : this.html.querySelector( "#PicView-scrl" ),
-		  	image: this.html.querySelector( "#PicView-image" ),
-			prev : this.html.querySelector( "#PicView-prev" ),
-			next : this.html.querySelector( "#PicView-next" ),
+		  	ctrl : this.html.querySelector( "#picview-ctrl" ),
+		  	close: this.html.querySelector( "#picview-close" ),
+		 	scrl : this.html.querySelector( "#picview-scrl" ),
+		  	image: this.html.querySelector( "#picview-image" ),
+			prev : this.html.querySelector( "#picview-prev" ),
+			next : this.html.querySelector( "#picview-next" ),
 
-			pip      : this.html.querySelector( "#PicView-pip" ),
-			grayscale: this.html.querySelector( "#PicView-grayscale" ),
-			flipX    : this.html.querySelector( "#PicView-flip-x" ),
-			flipY    : this.html.querySelector( "#PicView-flip-y" ),
-		  	zoom     : this.html.querySelector( "#PicView-zoom" ),
-			zoomNum  : this.html.querySelector( "#PicView-zoom-num" )
+			pip      : this.html.querySelector( "#picview-pip" ),
+			grayscale: this.html.querySelector( "#picview-grayscale" ),
+			flipX    : this.html.querySelector( "#picview-flip-x" ),
+			flipY    : this.html.querySelector( "#picview-flip-y" ),
+		  	zoom     : this.html.querySelector( "#picview-zoom" ),
+			zoomNum  : this.html.querySelector( "#picview-zoom-num" )
 		};
 
 		if( this.window !== window || ! ( "documentPictureInPicture" in window ) ){
@@ -253,7 +253,7 @@ export default class PicView{
 
 	#moveUrl( e )
 	{
-		const action = e.currentTarget.id === "PicView-prev" ? "previous" : "next";
+		const action = e.currentTarget.id === "picview-prev" ? "previous" : "next";
 
 		this.domTree.root.dispatchEvent( new CustomEvent( "pv_move", {
 			detail: {

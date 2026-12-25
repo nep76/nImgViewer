@@ -1,3 +1,18 @@
+/**
+ * @typedef {Object} Image
+ * @property {Object} user
+ * @property {string} relativePath
+ * @property {FileSystemDirectoryHandle} dirHandle
+ * @property {FileSystemFileHandle} fileHandle
+ * @property {string} groupId
+ * @property {boolean} ready
+ * @property {File} fileObj
+ * @property {string} url
+ * @property {string} thumbKey
+ * @property {() => Promise<void>} getFileObjAsync
+ * @property {HTMLImageElement} element
+ */
+
 import Pipeline from "./Pipeline.js";
 
 export default class ImageTile
@@ -33,6 +48,8 @@ export default class ImageTile
 		this.knownDirList   = [];
 
 		this.groupInfo      = {};
+
+		/** @type {ImageTileImage[]} */
 		this.images         = [];
 		this.thumbCache     = {};
 
@@ -122,7 +139,11 @@ export default class ImageTile
 		try{
 			idb = await this.idh.openAsync();
 			
-			await this.#workerPoolAsync( images, 0, maxjobs, async ( image ) => {
+			await this.#workerPoolAsync( images, 0, maxjobs,
+				/**
+				 * @param {ImageTileImage} image
+				 */
+				async ( image ) => {
 				if( signal?.aborted ) return true;
 
 				try{
@@ -349,14 +370,13 @@ export default class ImageTile
 
 	#tiling_finish( ctx = this.displayContext )
 	{
-
 		for( let i = ctx.lineStart; i < ctx.lineEnd; i++ ){
 			if( ! this.images[i] ) break;
 
     		ctx.whBuffer.push( [
 				i,
-				this.images[i].realWidth * ( this.baseHeight / this.images[i].realHeight ),
-	    		this.baseHeight,
+				Math.round( this.images[i].realWidth * this.baseHeight / this.images[i].realHeight ),
+	    		this.baseHeight
 			] );
 		}
 	}
@@ -402,6 +422,14 @@ export default class ImageTile
 		this.displayContext = ctx;
 	}
 
+	/**
+	 * @template T
+	 * @param {T[]} array
+	 * @param {number} start_index
+	 * @param {number} maxjobs
+	 * @param {(item: T) => Promise<void>} cb
+	 * @return {Number}
+	 */
 	async #workerPoolAsync( array, start_index, maxjobs, cb, signal )
 	{
 		let cur_idx       = start_index;

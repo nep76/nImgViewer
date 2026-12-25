@@ -64,6 +64,7 @@ body {
  	margin: 0;
  	background: var(--theme);
  	color: var(--primary);
+	max-width: 100%;
 	min-height: 100dvh;
 	display: flex;
     flex-direction: column;
@@ -74,7 +75,7 @@ header {
   	top: 0;
   	display: flex;
   	align-items: center;
-  	gap: 12px;
+  	gap: 6px;
   	padding: 8px 12px;
   	background-color: var(--bg-primary);
 	z-index: 10;
@@ -85,6 +86,8 @@ main {
 	margin-right: 12px;
 	min-height: 0;
 	flex: 1;
+	display: flex;
+	flex-direction: row;
 }
 
 footer {
@@ -121,31 +124,6 @@ footer #invoke-policy-modal:hover {
 	color: var(--secondary);
 }
 
-h1 {
-	padding: 0;
-	margin: 0;
-	font-size: 24px;
-	color: var(--tertiary);
-	position: absolute;
-	right: 50px;
-	cursor: pointer;
-}
-
-h1::before {
-	content: "";
-	display: inline-block;
-	width:24px;
-	height:24px;
-	margin-right: 10px;
-	margin-top: -3px;
-	background: url( "./favicon.svg" ) center / contain no-repeat;
-	vertical-align: middle;
-}
-
-h1:hover {
-	color: var(--secondary);
-}
-
 input[type="text"] {
 	padding: 3px;
 	border-radius: var(--radius);
@@ -155,18 +133,6 @@ input[type="text"] {
 }
 input[type="text"]:focus {
 	outline: 1px solid var(--accent-color-primary);
-}
-
-.icon {
-	display: inline-block;
-	width: 24px;
-	height: 24px;
-	background-color: var(--accent-color-related);
-}
-
-#empty-guide {
-    mask: url("./icons/folderopen.svg") center / contain no-repeat;
-    -webkit-mask: url("./icons/folderopen.svg") center / contain no-repeat;
 }
 
 button {
@@ -189,57 +155,6 @@ button {
 	}
 }
 
-.icon-button {
-	font-size: 0;
-	background-repeat: no-repeat;
-	background-position: center;
-}
-
-.icon-button::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-	transform: translate( -50%, -50%);
-
-    width: 70%;
-    height: 70%;
-
-    background-color: var(--primary);
-}
-
-.icon-button:hover::before {
-	background-color: var(--accent-color-related);
-}
-
-.checkbox-toggle:has(input[type="checkbox"]) {
-	display: block;
-	border-radius: var(--radius);
-	background-color: var(--bg-secondary);
-	text-align: left;
-	padding: 12px;
-}
-
-.checkbox-toggle:has(input[type="checkbox"]:checked) {
-	background-color: var(--accent-color-primary);
-	color: var(--accent-color-related);
-}
-
-.checkbox-toggle:has(input[type="checkbox"]:focus-visible) {
-    outline: 2px solid var(--accent-color-primary);
-}
-
-.checkbox-toggle:has(input[type="checkbox"]:not(:checked)):hover {
-	background-color: var(--bg-tertiary);
-}
-
-.checkbox-toggle input[type="checkbox"] {
-	opacity: 0;
-	margin: 0;
-	padding: 0;
-	width: 1px;
-	height: 1px;
-}
 
 button:focus {
 	border: 2px solid var(--accent-color-primary);
@@ -268,7 +183,7 @@ dialog {
 	max-height: 80vh;
 	max-width: 90vw;
 	text-align: center;
-	padding: 20px;
+	padding: 16px;
 
 	opacity: 0;
 	transform: translateY(5px);
@@ -345,6 +260,95 @@ dialog p {
 	text-align: left;
 }
 
+.app-name {
+	padding: 0;
+	margin: 0;
+	font-size: 24px;
+	color: var(--tertiary);
+	position: absolute;
+	right: 50px;
+	cursor: pointer;
+}
+
+.app-name::before {
+	content: "";
+	display: inline-block;
+	width:24px;
+	height:24px;
+	margin-right: 10px;
+	margin-top: -3px;
+	background: url( "./favicon.svg" ) center / contain no-repeat;
+	vertical-align: middle;
+}
+
+.app-name:hover {
+	color: var(--secondary);
+}
+
+#empty-guide {
+    mask: url("./icons/folderopen.svg") center / contain no-repeat;
+    -webkit-mask: url("./icons/folderopen.svg") center / contain no-repeat;
+}
+
+.icon {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	background-color: var(--accent-color-related);
+}
+
+.icon-button {
+	font-size: 0;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+
+.icon-button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+	transform: translate( -50%, -50%);
+
+    width: 70%;
+    height: 70%;
+
+    background-color: var(--primary);
+}
+
+.icon-button:hover::before {
+	background-color: var(--accent-color-related);
+}
+
+.checkbox-toggle:has(input[type="checkbox"]) {
+	display: block;
+	border-radius: var(--radius);
+	background-color: var(--bg-secondary);
+	text-align: left;
+	padding: 12px;
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:checked) {
+	background-color: var(--accent-color-primary);
+	color: var(--accent-color-related);
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:focus-visible) {
+    outline: 2px solid var(--accent-color-primary);
+}
+
+.checkbox-toggle:has(input[type="checkbox"]:not(:checked)):hover {
+	background-color: var(--bg-tertiary);
+}
+
+.checkbox-toggle input[type="checkbox"] {
+	opacity: 0;
+	margin: 0;
+	padding: 0;
+	width: 1px;
+	height: 1px;
+}
+
 #add {
 	anchor-name: --add-button;
 }
@@ -377,27 +381,27 @@ dialog p {
 	height: 50%;
 	background-color: var(--secondary);
 }
-#theme:hover::before {
-	background-color: var(--primary);
-}
 #theme.theme-auto::before {
-    mask: url( "./icons/theme.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./icons/theme.svg" ) center / contain no-repeat;
+	mask: url( "./icons/theme.svg" ) center / contain no-repeat;
+	-webkit-mask: url( "./icons/theme.svg" ) center / contain no-repeat;
 }
 #theme.theme-light::before {
-    mask: url( "./icons/sun.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./icons/sun.svg" ) center / contain no-repeat;
+	mask: url( "./icons/sun.svg" ) center / contain no-repeat;
+	-webkit-mask: url( "./icons/sun.svg" ) center / contain no-repeat;
 }
 #theme.theme-dark::before {
-    mask: url( "./icons/moon.svg" ) center / contain no-repeat;
-    -webkit-mask: url( "./icons/moon.svg" ) center / contain no-repeat;
+	mask: url( "./icons/moon.svg" ) center / contain no-repeat;
+	-webkit-mask: url( "./icons/moon.svg" ) center / contain no-repeat;
+}
+#theme:hover::before {
+	background-color: var(--primary);
 }
 
 .popup-menu {
 	position: relative;
 }
 
-.popup-menu .popup-menu-list button {
+.popup-menu .popup-menu-content button {
 	position: relative;
 	font: inherit;
 	font-size: 0.9em;
@@ -409,16 +413,16 @@ dialog p {
 	text-align: left;
 }
 
-.popup-menu .popup-menu-list button.popup-menu-item-critical {
+.popup-menu .popup-menu-content button.popup-menu-item-critical {
 	color: var(--warning);
 }
 
-.popup-menu .popup-menu-list button.popup-menu-item-critical:hover {
+.popup-menu .popup-menu-content button.popup-menu-item-critical:hover {
 	background-color: var(--bg-warning);
 	color: var(--warning);
 }
 
-.popup-menu .popup-menu-list {
+.popup-menu .popup-menu-content {
 	position: absolute;
 	top: 100%;
 	left: 0;
@@ -433,7 +437,7 @@ dialog p {
 	overflow-y: auto;
 }
 
-.popup-menu .popup-menu-list ul {
+.popup-menu .popup-menu-content menu {
 	margin: 0;
 	padding: 4px 0;
 	list-style-type: none;
@@ -441,18 +445,18 @@ dialog p {
 	min-width: 110px;
 }
 
-.popup-menu  .popup-menu-list ul:first-child {
+.popup-menu  .popup-menu-content menu:first-child {
 	padding: 0;
 	border-top: none;
 }
 
-.popup-menu  .popup-menu-list button {
+.popup-menu  .popup-menu-content button {
 	display: flex;
     align-items: center;
     gap: 8px;
 }
 
-.popup-menu-list button::before{
+.popup-menu-content button::before{
     content: "";
     display: inline-block;
     width: 24px;
@@ -460,7 +464,7 @@ dialog p {
     background-color: transparent;
 }
 
-.popup-menu .popup-menu-list button:hover {
+.popup-menu .popup-menu-content button:hover {
 	background-color: var(--bg-light);
 	color: var(--primary);
 }
@@ -514,6 +518,7 @@ dialog p {
 	flex-wrap: wrap;
 	gap: 2px;
 	padding: 2px;
+	flex: 1;
 }
 
 #gallery img {
@@ -567,16 +572,19 @@ span#status {
 	font-family: Verdana, Geneva, Tahoma, sans-serif;
 }
 
+#sidepins {
+	width: 10%;
+}
+
 #policy-modal {
 	width: 100%;
 	max-width: 630px;
 	text-align: left;
-	gap: 7px;
+	gap: 16px;
 	background-image: none;
-	padding-left: 16px;
 }
 
-#policy-modal h1 {
+#policy-modal .app-name {
 	position: relative;
 	right: auto;
 	color: var(--secondary);
@@ -593,7 +601,7 @@ span#status {
 	flex: 1;
 }
 
-#policy-modal h2 {
+#policy-modal h3 {
 	font-size: medium;
 	border-bottom: 1px solid var(--muted);
 	color: var(--secondary);
@@ -770,11 +778,10 @@ span#status {
     width: 24px;
     height: 24px;
 	flex-shrink: 0;
-    background-color: transparent;
+    background-color: var(--tertiary);
 }
 
 #multipick-modal #multipick-list li label::before {
-	background-color: var(--tertiary);
     mask: url("./icons/folder.svg") center / contain no-repeat;
 	-webkit-mask: url("./icons/folder.svg") center / contain no-repeat;
 }
