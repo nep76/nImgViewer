@@ -6,13 +6,14 @@ import PicView from "./PicView.js";
 import ToastNotif from "./ToastNotif.js";
 import MessageDialog from "./MessageDialog.js";
 
+customElements.define( "toast-notif", ToastNotif );
+
 const mAppName         = "nImgViewer";
 const mDirPickerParams = [ `${mAppName}-read`, "pictures" ];
 
 /** @type {PicView} */
 const mPicView = new PicView();
-/** @type {ToastNotif} */
-const mNotif = new ToastNotif();
+let mNotif;
 /** @type {MessageDialog} */
 const mDialog = new MessageDialog();
 
@@ -927,6 +928,8 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	cleanupLocalStorage();
 
+	mNotif = document.getElementById( "toastnotif" );
+
 	// ワークスペースメニュー生成用フック
 	const ws_button = document.getElementById( "switch" );
 	mHook.set( ws_button, ( is_open ) => {
@@ -1032,7 +1035,6 @@ document.addEventListener( "DOMContentLoaded", async () => {
 
 	window.addEventListener( "scrollend", () => update_scroll_anchor() );
 
-	document.body.appendChild( mNotif.getRootElement() );
 	document.body.appendChild( mDialog.getRootElement() );
 	document.querySelector( "main" ).appendChild( mPicView.getRootElement() );
 

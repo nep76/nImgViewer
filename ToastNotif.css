@@ -1,4 +1,4 @@
-#toastnotif {
+.toastnotif {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -30,21 +30,21 @@
     }
 }
 
-#toastnotif-progress[hidden]
+.toastnotif-progress[hidden]
 {
 	display: none;
 }
 
-#toastnotif-progress {
+.toastnotif-progress {
 	width: 10vw;
 	min-width: 160px;
 }
 
-#toastnotif-progress-bar {
+.toastnotif-progress-bar {
 	width: 100%;
 }
 
-#toastnotif-progress-value {
+.toastnotif-progress-value {
 	font-size: 12px;
 	font-weight: bold;
 	-webkit-text-stroke: 1.5px var(--bg-secondary);
@@ -54,14 +54,14 @@
 	transform: translateX(-50%);
 }
 
-#toastnotif-content {
+.toastnotif-content {
     margin: 0;
     flex: 1;
     font-size: smaller;
 	white-space: pre-line;
 }
 
-#toastnotif-ok {
+.toastnotif-ok {
     height: auto;
     width: auto;
     font-size: smaller;
